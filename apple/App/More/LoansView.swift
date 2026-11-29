@@ -231,7 +231,7 @@ struct LoanFormView: View {
     .onAppear {
       // New loans move money from/to your main account by default; older loans keep "Don't move money" until you pick one.
       guard let l = loan else { account = (choices.first { $0.type == .bank } ?? choices.first)?.id ?? ""; return }
-      account = l.accountId ?? 
+      account = l.accountId ?? ""
       lent = l.lent; person = l.person; amount = Money.format(l.amount).replacingOccurrences(of: "₹", with: "").replacingOccurrences(of: ",", with: "")
       started = l.startedAt; hasDue = l.dueAt != nil; due = l.dueAt ?? due; note = l.note ?? ""; remind = l.remind
     }
