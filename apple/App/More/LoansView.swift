@@ -73,10 +73,11 @@ struct LoanDetailView: View {
   @Environment(\.modelContext) private var context
   @Environment(\.dismiss) private var dismiss
   @Environment(Router.self) private var router
+  @Query private var accounts: [Account]
   @State private var recording = false
-  @State private var amount = ""
   @State private var editing = false
   @State private var confirmDelete = false
+  @State private var settling = false
 
   var body: some View {
     let payments = allPayments.filter { $0.loanId == loan.id }
@@ -96,9 +97,7 @@ struct LoanDetailView: View {
         if loan.closedAt == nil {
           Button { recording = true } label: { Label("Record a Repayment", systemImage: "plus.circle") }
           Button {
-            if left > 0 { context.insert(LoanPayment(loanId: loan.id, amount: left, note: "Settled")) }
-            loan.closedAt = .now
-            try? context.save(); Notifier.refresh(context)
+            if left > 0 { settling = true } else { loan.closedAt = .now; try? context.save(); Notifier.refresh(context) }
           } label: { Label("Mark as Settled", systemImage: "checkmark.circle") }
         } else {
           Button { loan.closedAt = nil; try? context.save(); Notifier.refresh(context) } label: { Label("Reopen", systemImage: "arrow.uturn.backward") }
@@ -107,6 +106,9 @@ struct LoanDetailView: View {
       Section {
         if let due = loan.dueAt { LabeledContent("Due", value: due.formatted(date: .long, time: .omitted)) }
         Toggle("Remind me", isOn: $loan.remind).onChange(of: loan.remind) { try? context.save(); Notifier.refresh(context) }
+        if let a = loan.accountId {
+          LabeledContent(loan.lent ? "Paid from" : "Received in", value: accounts.first { $0.id == a }?.name ?? "Account")
+        }
         if let note = loan.note { LabeledContent("Note", value: note) }
       } footer: { if loan.dueAt != nil { Text("A reminder on the morning it's due.") } }
       if !payments.isEmpty {
@@ -115,13 +117,17 @@ struct LoanDetailView: View {
             HStack {
               VStack(alignment: .leading) {
                 Text(p.note ?? "Repayment")
-                Text(p.occurredAt.formatted(date: .abbreviated, time: .omitted)).font(.caption).foregroundStyle(.secondary)
+                Text(p.occurredAt.formatted(date: .abbreviated, time: .omitted) + (p.accountId.flatMap { a in accounts.first { $0.id == a }?.name }.map { " · \($0)" } ?? ""))
+                  .font(.caption).foregroundStyle(.secondary)
               }
               Spacer()
               Text(Money.format(p.amount)).fontDesign(.rounded)
             }
           }
-          .onDelete { idx in idx.map { payments[$0] }.forEach { context.delete($0) }; loan.closedAt = nil; try? context.save() }
+          .onDelete { idx in
+            idx.map { payments[$0] }.forEach { LoanMoney.removeTxn($0.txnId, context: context); context.delete($0) }
+            loan.closedAt = nil; try? context.save()
+          }
         }
       }
     }
@@ -135,27 +141,36 @@ struct LoanDetailView: View {
       }
     }
     .sheet(isPresented: $editing) { NavigationStack { LoanFormView(loan: loan) } }
-    .alert("Record a repayment", isPresented: $recording) {
-      TextField("Amount", text: $amount).keyboardType(.decimalPad)
-      Button("Add") {
-        if let p = Money.parse(amount) {
-          context.insert(LoanPayment(loanId: loan.id, amount: p))
-          if p >= left { loan.closedAt = .now }
-          try? context.save(); Notifier.refresh(context)
-          router.show("Recorded \(Money.format(p))")
-        }
-        amount = ""
-      }
-      Button("Cancel", role: .cancel) { amount = "" }
-    } message: { Text("\(Money.format(left)) left.") }
-    .confirmationDialog("Delete this loan and its repayments?", isPresented: $confirmDelete, titleVisibility: .visible) {
+    .sheet(isPresented: $recording) {
+      NavigationStack { RepaymentForm(loan: loan, left: left) { p, account in repay(p, account: account, left: left); router.show("Recorded \(Money.format(p))") } }
+        .presentationDetents([.medium])
+    }
+    .confirmationDialog(loan.lent ? "Did \(loan.person) pay back the \(Money.format(left)) left?" : "Did you pay back the \(Money.format(left)) left?",
+                        isPresented: $settling, titleVisibility: .visible) {
+      Button("Paid back") { repay(left, account: loan.accountId, left: left, note: "Settled") }
+      Button("Forgiven") { repay(left, account: nil, left: left, note: "Forgiven") }
+    } message: {
+      Text(loan.accountId != nil ? "Paid back adds it to \(accounts.first { $0.id == loan.accountId }?.name ?? "the account"). Forgiven closes the loan without moving money."
+           : "Forgiven closes the loan without moving money.")
+    }
+    .confirmationDialog("Delete this loan and its repayments? Their transfers are removed from your accounts too.", isPresented: $confirmDelete, titleVisibility: .visible) {
       Button("Delete", role: .destructive) {
-        payments.forEach { context.delete($0) }
+        LoanMoney.removeTxn(loan.txnId, context: context)
+        payments.forEach { LoanMoney.removeTxn($0.txnId, context: context); context.delete($0) }
         context.delete(loan)
         try? context.save(); Notifier.refresh(context)
         dismiss()
       }
     }
+  }
+
+  private func repay(_ p: Int, account: String?, left: Int, note: String? = nil) {
+    let pay = LoanPayment(loanId: loan.id, amount: p, note: note)
+    pay.accountId = account
+    context.insert(pay)
+    if p >= left { loan.closedAt = .now }
+    LoanMoney.sync(loan, context: context)
+    try? context.save(); Notifier.refresh(context)
   }
 }
 
@@ -172,6 +187,9 @@ struct LoanFormView: View {
   @State private var due = Calendar.current.date(byAdding: .month, value: 1, to: .now)!
   @State private var note = ""
   @State private var remind = true
+  @State private var account = ""
+  @Query(sort: \Account.sortOrder) private var allAccounts: [Account]
+  private var choices: [Account] { allAccounts.filter { $0.archivedAt == nil && $0.id != LoanMoney.accountId } }
 
   var body: some View {
     Form {
@@ -185,6 +203,15 @@ struct LoanFormView: View {
         }
         TextField("Amount", text: $amount).keyboardType(.decimalPad)
         DatePicker("On", selection: $started, displayedComponents: .date)
+      }
+      Section {
+        Picker(lent ? "Paid from" : "Received in", selection: $account) {
+          Text("Don't move money").tag("")
+          ForEach(choices) { a in Text(a.name).tag(a.id) }
+        }
+      } footer: {
+        Text(account.isEmpty ? "Only tracked here: no account balance changes."
+             : "Recorded as a transfer, so \(lent ? "it leaves" : "it arrives in") this account without counting as spending or income. Repayments go the other way.")
       }
       Section {
         Toggle("Due date", isOn: $hasDue)
@@ -202,7 +229,9 @@ struct LoanFormView: View {
       ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).disabled(person.nilIfEmpty == nil || Money.parse(amount) == nil) }
     }
     .onAppear {
-      guard let l = loan else { return }
+      // New loans move money from/to your main account by default; older loans keep "Don't move money" until you pick one.
+      guard let l = loan else { account = (choices.first { $0.type == .bank } ?? choices.first)?.id ?? ""; return }
+      account = l.accountId ?? 
       lent = l.lent; person = l.person; amount = Money.format(l.amount).replacingOccurrences(of: "₹", with: "").replacingOccurrences(of: ",", with: "")
       started = l.startedAt; hasDue = l.dueAt != nil; due = l.dueAt ?? due; note = l.note ?? ""; remind = l.remind
     }
@@ -213,13 +242,54 @@ struct LoanFormView: View {
     let friendId = friends.first { $0.name.caseInsensitiveCompare(name) == .orderedSame }?.id
     if let l = loan {
       l.direction = lent ? "lent" : "borrowed"; l.person = name; l.friendId = friendId; l.amount = paise; l.startedAt = started
-      l.dueAt = hasDue ? due : nil; l.note = note.nilIfEmpty; l.remind = remind
+      l.dueAt = hasDue ? due : nil; l.note = note.nilIfEmpty; l.remind = remind; l.accountId = account.nilIfEmpty
+      LoanMoney.sync(l, context: context)
     } else {
-      context.insert(Loan(person: name, friendId: friendId, direction: lent ? "lent" : "borrowed", amount: paise, startedAt: started,
-                          dueAt: hasDue ? due : nil, note: note.nilIfEmpty, remind: remind))
+      let l = Loan(person: name, friendId: friendId, direction: lent ? "lent" : "borrowed", amount: paise, startedAt: started,
+                   dueAt: hasDue ? due : nil, note: note.nilIfEmpty, remind: remind)
+      l.accountId = account.nilIfEmpty
+      context.insert(l)
+      LoanMoney.sync(l, context: context)
     }
     try? context.save()
     Notifier.refresh(context)
     dismiss()
+  }
+}
+
+/// Amount, date and which account a repayment came into (lent) or went out of (borrowed).
+struct RepaymentForm: View {
+  let loan: Loan
+  let left: Int
+  let onSave: (Int, String?) -> Void
+  @Query(sort: \Account.sortOrder) private var allAccounts: [Account]
+  @Environment(\.dismiss) private var dismiss
+  @State private var amount = ""
+  @State private var account = ""
+  @FocusState private var focused: Bool
+
+  var body: some View {
+    let choices = allAccounts.filter { $0.archivedAt == nil && $0.id != LoanMoney.accountId }
+    Form {
+      Section {
+        TextField("Amount", text: $amount).keyboardType(.decimalPad).focused($focused)
+        Picker(loan.lent ? "Into" : "From", selection: $account) {
+          Text("Don't move money").tag("")
+          ForEach(choices) { a in Text(a.name).tag(a.id) }
+        }
+      } footer: { Text("\(Money.format(left)) left.") }
+    }
+    .navigationTitle("Record a Repayment")
+    .navigationBarTitleDisplayMode(.inline)
+    .toolbar {
+      ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+      ToolbarItem(placement: .confirmationAction) {
+        Button("Add") { if let p = Money.parse(amount) { onSave(p, account.nilIfEmpty); dismiss() } }.disabled(Money.parse(amount) == nil)
+      }
+    }
+    .onAppear {
+      account = loan.accountId.flatMap { a in choices.contains { $0.id == a } ? a : nil } ?? choices.first?.id ?? ""
+      focused = true
+    }
   }
 }

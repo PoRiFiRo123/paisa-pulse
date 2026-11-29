@@ -393,6 +393,10 @@ enum Frequency: String, Codable, CaseIterable, Identifiable {
   var remind: Bool
   var closedAt: Date?
   var createdAt: Date
+  /// The account the money left (lent) or arrived in (borrowed); nil = the loan doesn't move money.
+  var accountId: String?
+  /// The transfer recorded for it (see LoanMoney).
+  var txnId: String?
 
   init(id: String = UUID().uuidString.lowercased(), person: String, friendId: String? = nil, direction: String = "lent", amount: Int,
        startedAt: Date = .now, dueAt: Date? = nil, note: String? = nil, remind: Bool = true, closedAt: Date? = nil, createdAt: Date = .now) {
@@ -409,6 +413,9 @@ enum Frequency: String, Codable, CaseIterable, Identifiable {
   var amount: Int
   var occurredAt: Date
   var note: String?
+  /// The account the repayment came into (lent) or went out of (borrowed); nil = no money moved (forgiven).
+  var accountId: String?
+  var txnId: String?
 
   init(id: String = UUID().uuidString.lowercased(), loanId: String, amount: Int, occurredAt: Date = .now, note: String? = nil) {
     self.id = id; self.loanId = loanId; self.amount = amount; self.occurredAt = occurredAt; self.note = note

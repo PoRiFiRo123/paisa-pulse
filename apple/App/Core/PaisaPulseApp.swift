@@ -1,6 +1,7 @@
 import AppIntents
 import SwiftData
 import SwiftUI
+import UserNotifications
 
 @main
 struct PaisaPulseApp: App {
@@ -25,7 +26,7 @@ struct PaisaPulseApp: App {
         .preferredColorScheme(theme == "light" ? .light : theme == "dark" ? .dark : nil)
         .onOpenURL { router.handle(url: $0) }
         .onReceive(NotificationCenter.default.publisher(for: QuickActions.notification)) { n in
-          if let url = n.object as? URL { _ = PendingRoute.take(); router.handle(url: url) }
+          if let url = n.object as? URL { _ = PendingRoute.take(); QuickActions.pending = nil; router.handle(url: url) }
         }
         .onChange(of: phase) { _, p in if p == .active, let url = PendingRoute.take() { router.handle(url: url) } }
         .task {
@@ -77,6 +78,8 @@ struct ToastMessage: Identifiable, Equatable {
   var popToRoot = false
   /// paisapulse://invite?c=CODE (a friend's invite link or QR).
   var invite: InviteCode?
+  /// A screen to push on the current tab (notification taps); the tab's stack takes it and clears it.
+  var route: NavRoute?
 
   /// paisapulse://add?type=expense|income|transfer (widget, Control Center, Shortcuts).
   func handle(url: URL) {
@@ -89,6 +92,23 @@ struct ToastMessage: Identifiable, Equatable {
       capture = true
     } else if url.host == "invite" {
       invite = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "c" })?.value.map { InviteCode(code: $0) }
+    } else if url.host == "open" {
+      // paisapulse://open/insights?period=week, /bills, /budgets, /loans, /loan?id=…, /splits (notifications).
+      let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+      func v(_ n: String) -> String? { q.first { $0.name == n }?.value }
+      let r: NavRoute? = switch url.lastPathComponent {
+      case "insights": .insights(v("period") ?? "week")
+      case "bills": .bills
+      case "budgets": .budgets
+      case "loans": .loans
+      case "splits": .splits
+      case "inbox": .inbox
+      case "loan": v("id").map { .loan($0) }
+      case "account": v("id").map { .account($0) }
+      default: nil
+      }
+      add = nil; capture = false
+      if let r { tab = .home; popToRoot.toggle(); route = r }
     } else if url.host == "tab" {
       switch url.lastPathComponent {
       case "activity": tab = .activity
@@ -139,6 +159,7 @@ enum QuickActions {
 final class AppDelegate: NSObject, UIApplicationDelegate {
   func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
     Cloud.registerBackground()
+    UNUserNotificationCenter.current().delegate = self
     return true
   }
 
@@ -148,6 +169,20 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     let config = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
     config.delegateClass = QuickActionSceneDelegate.self
     return config
+  }
+}
+
+/// Tapping a notification opens its screen (`userInfo["link"]`, a paisapulse:// URL); shown in the app too.
+extension AppDelegate: UNUserNotificationCenterDelegate {
+  func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+    guard let link = response.notification.request.content.userInfo["link"] as? String, let url = URL(string: link) else { return }
+    await MainActor.run {
+      QuickActions.pending = url // cold launch: picked up when the app's first view appears
+      QuickActions.fire(link)
+    }
+  }
+  func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+    [.banner, .list, .sound]
   }
 }
 

@@ -4,6 +4,10 @@ Newest first. Every push to `main` becomes a GitHub Release `build-<number>` wit
 `PaisaPulse.apk` (Android) and `PaisaPulse.ipa` (iPhone, free Apple ID). See [docs/INSTALL.md](docs/INSTALL.md).
 
 ## [Unreleased]
+- Loans move money: pick the account when you lend or borrow; repayments go back into an account. Shown in Activity and balances as transfers, not spending. Settling asks whether it was paid back or forgiven.
+- iPhone: opening a person or loan from Splits/Loans no longer shows the screen twice.
+- Accounts: every card in the stack shows its balance.
+- Notifications open what they're about: the weekly summary opens Insights on this week; bills, budgets, loans and inbox open their screens.
 - Splits: someone you'd added by name no longer shows twice once you connect on Paisa Pulse; their splits, groups and loans move onto the linked person.
 - Splits: one Add People screen on both apps — search a name, a Paisa Pulse @username, email or phone, or your contacts in one box; contacts on Paisa Pulse are linked automatically. People list shows who owes whom first. Fixed contact search on iPhone and two build errors.
 

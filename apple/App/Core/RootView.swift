@@ -93,6 +93,11 @@ private struct TabStack<V: View>: View {
     NavigationStack(path: $path) { content.navDestinations() }
       .toolbar(router.hideTabBar && router.tab == tab ? .hidden : .automatic, for: .tabBar)
       .onChange(of: router.popToRoot) { if router.tab == tab { path = NavigationPath() } }
+      .onChange(of: router.route, initial: true) {
+        guard router.tab == tab, let r = router.route else { return }
+        router.route = nil
+        Task { @MainActor in path.append(r) } // after the pop to root above
+      }
   }
 }
 

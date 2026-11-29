@@ -70,8 +70,9 @@ struct BackupFile: Codable {
   struct LoanDTO: Codable {
     var id, person: String; var friendId: String?; var direction: String; var amount: Int; var startedAt: Int64; var dueAt: Int64?
     var note: String?; var remind: Bool?; var closedAt: Int64?; var createdAt: Int64
+    var accountId: String? = nil; var txnId: String? = nil
   }
-  struct LoanPaymentDTO: Codable { var id, loanId: String; var amount: Int; var occurredAt: Int64; var note: String? }
+  struct LoanPaymentDTO: Codable { var id, loanId: String; var amount: Int; var occurredAt: Int64; var note: String?; var accountId: String? = nil; var txnId: String? = nil }
   struct GoalDTO: Codable {
     var id, name, icon, color: String; var target, saved: Int; var deadline, archivedAt: Int64?; var createdAt: Int64
   }
@@ -180,8 +181,8 @@ enum BackupCodec {
       splitGroups: groups.map { .init(id: $0.id, name: $0.name, memberIds: $0.memberIds, createdAt: ms($0.createdAt)) },
       loans: loans.map { .init(id: $0.id, person: $0.person, friendId: $0.friendId, direction: $0.direction, amount: $0.amount,
                                startedAt: ms($0.startedAt), dueAt: msOpt($0.dueAt), note: $0.note, remind: $0.remind,
-                               closedAt: msOpt($0.closedAt), createdAt: ms($0.createdAt)) },
-      loanPayments: loanPayments.map { .init(id: $0.id, loanId: $0.loanId, amount: $0.amount, occurredAt: ms($0.occurredAt), note: $0.note) },
+                               closedAt: msOpt($0.closedAt), createdAt: ms($0.createdAt), accountId: $0.accountId, txnId: $0.txnId) },
+      loanPayments: loanPayments.map { .init(id: $0.id, loanId: $0.loanId, amount: $0.amount, occurredAt: ms($0.occurredAt), note: $0.note, accountId: $0.accountId, txnId: $0.txnId) },
       templates: templates.map { .init(id: $0.id, name: $0.name, type: $0.typeRaw, amount: $0.amount, accountId: $0.accountId, toAccountId: $0.toAccountId,
                                        categoryId: $0.categoryId, payee: $0.payee, sortOrder: $0.sortOrder, createdAt: ms($0.createdAt)) },
       valuations: valuations.map { .init(id: $0.id, accountId: $0.accountId, value: $0.value, at: ms($0.at)) },
@@ -270,11 +271,15 @@ enum BackupCodec {
     }
     for g in file.splitGroups ?? [] { context.insert(SplitGroup(id: g.id, name: g.name, memberIds: g.memberIds, createdAt: date(g.createdAt))) }
     for l in file.loans ?? [] {
-      context.insert(Loan(id: l.id, person: l.person, friendId: l.friendId, direction: l.direction, amount: l.amount, startedAt: date(l.startedAt),
-                          dueAt: dateOpt(l.dueAt), note: l.note, remind: l.remind ?? true, closedAt: dateOpt(l.closedAt), createdAt: date(l.createdAt)))
+      let loan = Loan(id: l.id, person: l.person, friendId: l.friendId, direction: l.direction, amount: l.amount, startedAt: date(l.startedAt),
+                      dueAt: dateOpt(l.dueAt), note: l.note, remind: l.remind ?? true, closedAt: dateOpt(l.closedAt), createdAt: date(l.createdAt))
+      loan.accountId = l.accountId; loan.txnId = l.txnId
+      context.insert(loan)
     }
     for p in file.loanPayments ?? [] {
-      context.insert(LoanPayment(id: p.id, loanId: p.loanId, amount: p.amount, occurredAt: date(p.occurredAt), note: p.note))
+      let pay = LoanPayment(id: p.id, loanId: p.loanId, amount: p.amount, occurredAt: date(p.occurredAt), note: p.note)
+      pay.accountId = p.accountId; pay.txnId = p.txnId
+      context.insert(pay)
     }
     for g in file.goals ?? [] {
       context.insert(Goal(id: g.id, name: g.name, icon: g.icon, color: g.color, target: g.target, saved: g.saved, deadline: dateOpt(g.deadline), archivedAt: dateOpt(g.archivedAt), createdAt: date(g.createdAt)))

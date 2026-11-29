@@ -56,9 +56,16 @@ object Services {
 
   fun refreshWidget() { scope.launch { runCatching { SpendingWidget().updateAll(ctx) } } }
 
-  fun notify(id: Int, title: String, body: String) {
+  /** [link]: a paisapulse:// URL opened on tap (the screen the notification is about); else the app opens. */
+  fun notify(id: Int, title: String, body: String, link: String? = null) {
     if (!NotificationManagerCompat.from(ctx).areNotificationsEnabled()) return
-    val n = NotificationCompat.Builder(ctx, CHANNEL).setSmallIcon(R.mipmap.ic_launcher).setContentTitle(title).setContentText(body).setAutoCancel(true).build()
+    val open = android.content.Intent(ctx, com.paisapulse.app.MainActivity::class.java).apply {
+      if (link != null) { action = android.content.Intent.ACTION_VIEW; data = android.net.Uri.parse(link) }
+      flags = android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
+    }
+    val tap = android.app.PendingIntent.getActivity(ctx, id, open, android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+    val n = NotificationCompat.Builder(ctx, CHANNEL).setSmallIcon(R.mipmap.ic_launcher).setContentTitle(title).setContentText(body)
+      .setContentIntent(tap).setAutoCancel(true).build()
     runCatching { NotificationManagerCompat.from(ctx).notify(id, n) }
   }
 
@@ -74,7 +81,7 @@ object Services {
         val owed = maxOf(0L, -(b[a.id] ?: 0)); val due = Cards.nextDue(a.dueDay!!)
         val days = ChronoUnit.DAYS.between(LocalDate.now(), due)
         if (owed > 0 && days in 0..3) once("bill-${a.id}-$due") {
-          notify(a.id.hashCode(), "${a.name} bill due ${if (days == 0L) "today" else "in $days days"}", "${Money.format(owed)} to pay by ${due.dayOfMonth} ${due.month.name.lowercase().replaceFirstChar { it.uppercase() }.take(3)}. Pay on time to avoid interest.")
+          notify(a.id.hashCode(), "${a.name} bill due ${if (days == 0L) "today" else "in $days days"}", "${Money.format(owed)} to pay by ${due.dayOfMonth} ${due.month.name.lowercase().replaceFirstChar { it.uppercase() }.take(3)}. Pay on time to avoid interest.", "paisapulse://open/bills")
         }
       }
     }
@@ -83,7 +90,7 @@ object Services {
       val b = Ledger.balances(d.accounts, d.transactions, d.valuations)
       Bills.upcoming(d.accounts, d.transactions, d.recurringRules, b, days = 3).filter { !it.isCard && Bills.daysLeft(it) in 0..2 }.forEach { bill ->
         once("${bill.id}-${bill.due}") {
-          notify(bill.id.hashCode(), "${bill.title} ${Bills.dueText(bill).lowercase()}", "${Money.format(bill.amount)}. It'll be added automatically on the day.")
+          notify(bill.id.hashCode(), "${bill.title} ${Bills.dueText(bill).lowercase()}", "${Money.format(bill.amount)}. It'll be added automatically on the day.", "paisapulse://open/bills")
         }
       }
     }
@@ -94,12 +101,12 @@ object Services {
       val due = Instant.ofEpochMilli(l.dueAt!!).atZone(zone).toLocalDate()
       if (left > 0 && due == today && java.time.LocalTime.now().hour >= 9) once("loan-${l.id}-$due") {
         notify(l.id.hashCode(), if (l.lent) "${l.person} is due to pay you back" else "Loan from ${l.person} is due",
-          "${Money.format(left)} ${if (l.lent) "to get back" else "to pay back"} today.")
+          "${Money.format(left)} ${if (l.lent) "to get back" else "to pay back"} today.", "paisapulse://open/loan?id=${l.id}")
       }
     }
     if (Prefs.notifyWeekly && LocalDate.now().dayOfWeek == DayOfWeek.SUNDAY && java.time.LocalTime.now().hour >= 18) once("weekly-${LocalDate.now()}") {
       val w = Periods.week(LocalDate.now(), 2)
-      notify(7, "Your week in money", "You spent ${Money.format(Ledger.summary(d.transactions, w).spent)} this week. See how your budgets look.")
+      notify(7, "Your week in money", "You spent ${Money.format(Ledger.summary(d.transactions, w).spent)} this week. See how your budgets look.", "paisapulse://open/insights?period=week")
     }
   }
 
@@ -116,7 +123,7 @@ object Services {
       val per = if (p.budget.period == "weekly") "week" else "month"
       once("budget-${p.budget.id}-$start-$level") {
         notify(p.budget.id.hashCode() + level, if (level == 100) "$name budget used up" else "$name budget at 80%",
-          if (level == 100) "You've spent ${Money.format(p.spent)} of ${Money.format(p.budget.amount)} this $per." else "${Money.format(p.left)} left this $per.")
+          if (level == 100) "You've spent ${Money.format(p.spent)} of ${Money.format(p.budget.amount)} this $per." else "${Money.format(p.left)} left this $per.", "paisapulse://open/budgets")
       }
     }
   }

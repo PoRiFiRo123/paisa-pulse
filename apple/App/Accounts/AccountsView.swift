@@ -38,7 +38,7 @@ struct AccountsView: View {
         VStack(spacing: -128) {
           ForEach(Array(active.enumerated()), id: \.element.id) { i, a in
             NavigationLink(value: WalletRoute(id: a.id)) {
-              WalletCard(account: a, balance: balances[a.id] ?? 0, cards: cards.filter { $0.accountId == a.id })
+              WalletCard(account: a, balance: balances[a.id] ?? 0, cards: cards.filter { $0.accountId == a.id }, peek: i < active.count - 1)
                 .shadow(color: .black.opacity(0.18), radius: 10, y: -4)
             }
             .buttonStyle(.pressable)
@@ -48,7 +48,7 @@ struct AccountsView: View {
         }
         .padding(.bottom, 8)
 
-        let archived = accounts.filter { $0.archivedAt != nil }
+        let archived = accounts.filter { $0.archivedAt != nil && $0.id != LoanMoney.accountId }
         if !archived.isEmpty {
           Text("Archived").font(.headline).foregroundStyle(.secondary).padding(.top, 8)
           ForEach(archived) { a in
@@ -117,6 +117,8 @@ struct WalletCard: View {
   let account: Account
   let balance: Int
   let cards: [PaymentCard]
+  /// Covered by the next card in the stack: show the balance on the visible top strip too.
+  var peek = false
   @AppStorage(PrefKey.hideAmounts, store: AppGroup.defaults) private var hidden = false
 
   var body: some View {
@@ -137,7 +139,13 @@ struct WalletCard: View {
             Text(account.institution ?? account.type.label).font(.caption).opacity(0.75).lineLimit(1)
           }
           Spacer()
-          if let p = primary { NetworkMark(network: p.network) }
+          if peek {
+            VStack(alignment: .trailing, spacing: 1) {
+              Text(Money.format(balance, hidden: hidden)).font(.system(.headline, design: .rounded)).monospacedDigit().lineLimit(1)
+                .minimumScaleFactor(0.7)
+              Text(balance < 0 ? (account.type == .card ? "Due" : "Overdrawn") : "Balance").font(.caption).opacity(0.75)
+            }
+          } else if let p = primary { NetworkMark(network: p.network) }
           else if account.type == .cash { Image(systemName: "banknote").font(.title3).opacity(0.8) }
         }
         Spacer(minLength: 0)

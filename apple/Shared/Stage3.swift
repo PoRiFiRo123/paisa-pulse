@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 
 /// Split v2 maths: who paid, equal / amounts / shares, with or without you. Same as Android SplitMath.
 enum SplitMode: String, CaseIterable, Identifiable {
@@ -119,6 +120,63 @@ enum Cleanup {
       }
     }
     return (delta, remove)
+  }
+}
+
+/// Loans move money: lending takes it out of an account, a repayment puts it back (borrowing the other way
+/// round). Each is a transfer to or from a hidden, archived "Loans" account, so balances and Activity show it
+/// while spending, income and net worth don't count it. Same as Android's LoanMoney.
+enum LoanMoney {
+  static let accountId = "loans"
+
+  /// (from, to): money goes out of `account` when lending or paying back what you borrowed.
+  static func legs(lent: Bool, start: Bool, account: String) -> (from: String, to: String) {
+    lent == start ? (account, accountId) : (accountId, account)
+  }
+  static func startPayee(_ l: Loan) -> String { l.lent ? "Lent to \(l.person)" : "Borrowed from \(l.person)" }
+  static func repayPayee(_ l: Loan) -> String { l.lent ? "\(l.person) paid back" : "Paid back \(l.person)" }
+
+  @MainActor private static func ensureAccount(_ context: ModelContext) {
+    let id = accountId
+    let found = (try? context.fetch(FetchDescriptor<Account>(predicate: #Predicate { $0.id == id }))) ?? []
+    if found.isEmpty {
+      context.insert(Account(id: id, name: "Loans", type: .cash, color: "#E5484D", icon: "banknote.fill", excludeFromTotals: true, archivedAt: .now))
+    }
+  }
+
+  @MainActor private static func upsert(_ txnId: String?, account: String?, amount: Int, at: Date, payee: String, lent: Bool, start: Bool,
+                                        context: ModelContext) -> String? {
+    let existing = txnId.flatMap { id in ((try? context.fetch(FetchDescriptor<Txn>(predicate: #Predicate { $0.id == id }))) ?? []).first }
+    guard let account, amount > 0 else {
+      if let e = existing, e.deletedAt == nil { e.deletedAt = .now; e.updatedAt = .now }
+      return nil
+    }
+    ensureAccount(context)
+    let legs = legs(lent: lent, start: start, account: account)
+    if let t = existing {
+      t.type = .transfer; t.accountId = legs.from; t.toAccountId = legs.to; t.categoryId = nil; t.amount = amount; t.occurredAt = at
+      t.payee = payee; t.deletedAt = nil; t.updatedAt = .now
+      return t.id
+    }
+    let t = Txn(type: .transfer, amount: amount, accountId: legs.from, toAccountId: legs.to, payee: payee, occurredAt: at, source: "loan")
+    context.insert(t)
+    return t.id
+  }
+
+  /// Brings a loan's transfers (the loan and each repayment) in line with it. Call after any change to the loan or its repayments.
+  @MainActor static func sync(_ loan: Loan, context: ModelContext) {
+    loan.txnId = upsert(loan.txnId, account: loan.accountId, amount: loan.amount, at: loan.startedAt, payee: startPayee(loan),
+                        lent: loan.lent, start: true, context: context)
+    let id = loan.id
+    for p in (try? context.fetch(FetchDescriptor<LoanPayment>(predicate: #Predicate { $0.loanId == id }))) ?? [] {
+      p.txnId = upsert(p.txnId, account: p.accountId, amount: p.amount, at: p.occurredAt, payee: repayPayee(loan),
+                       lent: loan.lent, start: false, context: context)
+    }
+  }
+
+  /// Removes a transfer made for a loan or repayment (soft delete, like any transaction).
+  @MainActor static func removeTxn(_ txnId: String?, context: ModelContext) {
+    _ = upsert(txnId, account: nil, amount: 0, at: .now, payee: "", lent: true, start: true, context: context)
   }
 }
 

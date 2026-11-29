@@ -103,9 +103,15 @@ enum class Frequency(val key: String, val noun: String) {
   val id: String = newId(), val person: String, val friendId: String? = null, val direction: String = "lent", val amount: Long,
   val startedAt: Long = now(), val dueAt: Long? = null, val note: String? = null, val remind: Boolean? = true, val closedAt: Long? = null,
   val createdAt: Long = now(),
+  /** The account the money left (lent) or arrived in (borrowed); null = the loan doesn't move money. */
+  val accountId: String? = null,
+  /** The transfer recorded for it (LoanMoney). */
+  val txnId: String? = null,
 ) { val lent get() = direction == "lent" }
 
-@Serializable data class LoanPayment(val id: String = newId(), val loanId: String, val amount: Long, val occurredAt: Long = now(), val note: String? = null)
+/** [accountId]: where a repayment came in (lent) or went out (borrowed); null = no money moved (forgiven). */
+@Serializable data class LoanPayment(val id: String = newId(), val loanId: String, val amount: Long, val occurredAt: Long = now(), val note: String? = null,
+  val accountId: String? = null, val txnId: String? = null)
 
 @Serializable data class Goal(
   val id: String = newId(), val name: String, val icon: String = "star.fill", val color: String = "#5E5CE6",

@@ -303,7 +303,7 @@ final class Cloud {
     let seen = defaults.object(forKey: "cloud.notified") as? Int64 ?? -1
     if seen >= 0 {
       for n in state.inbox.filter({ !$0.read && $0.id > seen }).prefix(5) {
-        let c = UNMutableNotificationContent(); c.title = n.title; c.body = n.body ?? "Open Paisa Pulse to see it."; c.sound = .default
+        let c = UNMutableNotificationContent(); c.title = n.title; c.body = n.body ?? "Open Paisa Pulse to see it."; c.sound = .default; c.userInfo = ["link": "paisapulse://open/inbox"]
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "cloud-\(n.id)", content: c, trigger: nil))
       }
     }

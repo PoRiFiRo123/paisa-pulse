@@ -15,6 +15,8 @@ struct InsightsView: View {
   @State private var customStart = Calendar.current.date(byAdding: .day, value: -29, to: Calendar.current.startOfDay(for: .now))!
   @State private var customEnd = Calendar.current.startOfDay(for: .now)
 
+  init(kind: PeriodKind = .month) { _kind = State(initialValue: kind) }
+
   var body: some View {
     let lookups = Lookups(accounts: accounts, categories: categories)
     let custom = DateInterval(start: min(customStart, customEnd), end: Calendar.current.date(byAdding: .day, value: 1, to: max(customStart, customEnd))!)
