@@ -320,7 +320,7 @@ object Cloud {
   private fun notifyNew(s: State) {
     val seen = prefs().getLong("cloud.notified", -1)
     val fresh = s.inbox.filter { !it.read && it.id > seen }
-    if (seen >= 0) fresh.take(5).forEach { Services.notify((7000 + it.id % 1000).toInt(), it.title, it.body ?: "Open Paisa Pulse to see it.") }
+    if (seen >= 0) fresh.take(5).forEach { Services.notify((7000 + it.id % 1000).toInt(), it.title, it.body ?: "Open Paisa Pulse to see it.", "paisapulse://open/inbox") }
     (s.inbox.maxOfOrNull { it.id } ?: seen).let { prefs().edit().putLong("cloud.notified", maxOf(it, seen, 0L)).apply() }
   }
 

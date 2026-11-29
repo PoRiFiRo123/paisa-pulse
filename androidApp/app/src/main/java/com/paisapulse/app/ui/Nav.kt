@@ -50,6 +50,8 @@ sealed interface Route {
   data class Recap(val offset: Int) : Route
   data object AutoCapture : Route
   data object Bills : Route
+  /** Insights opened on a period ("week", "month"…), e.g. from the weekly notification. */
+  data class InsightsFor(val kind: String) : Route
 }
 
 sealed interface Sheet {
@@ -121,6 +123,17 @@ object Ui {
       "add" -> sheet = Sheet.Add(TxnType.of(uri.getQueryParameter("type")))
       "capture" -> { tab = Tab.Home; stacks.getValue(Tab.Home).add(Route.Capture(uri.getQueryParameter("mode") ?: "screenshot")) }
       "invite" -> { tab = Tab.Settings; stacks.getValue(Tab.Settings).add(Route.People(uri.getQueryParameter("c"))) }
+      // paisapulse://open/insights?period=week, /bills, /budgets, /loans, /loan?id=…, /splits, /inbox (notifications)
+      "open" -> {
+        val r: Route? = when (uri.lastPathSegment) {
+          "insights" -> Route.InsightsFor(uri.getQueryParameter("period") ?: "week")
+          "bills" -> Route.Bills; "budgets" -> Route.Budgets; "loans" -> Route.Loans; "splits" -> Route.Splits; "inbox" -> Route.Inbox
+          "loan" -> uri.getQueryParameter("id")?.let { Route.LoanDetail(it) }
+          "account" -> uri.getQueryParameter("id")?.let { Route.AccountDetail(it) }
+          else -> null
+        }
+        if (r != null) { sheet = null; tab = Tab.Home; stacks.getValue(Tab.Home).apply { clear(); add(Route.Root); add(r) } }
+      }
       "tab" -> tab = when (uri.lastPathSegment) { "activity" -> Tab.Activity; "accounts" -> Tab.Accounts; "settings" -> Tab.Settings; "search" -> Tab.Activity; else -> Tab.Home }
     }
   }

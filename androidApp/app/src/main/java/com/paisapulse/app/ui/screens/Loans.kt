@@ -70,6 +70,7 @@ import java.time.LocalDate
   var recording by remember { mutableStateOf(false) }
   var menu by remember { mutableStateOf(false) }
   var confirmDelete by remember { mutableStateOf(false) }
+  var settling by remember { mutableStateOf(false) }
   fun update(f: (Loan) -> Loan) { Store.update { d -> d.copy(loans = d.loans.map { if (it.id == id) f(it) else it }) }; Services.refreshNotifications() }
   PScreen(l.person, back = true, actions = {
     Box {
@@ -90,37 +91,51 @@ import java.time.LocalDate
       if (l.closedAt == null) {
         Divider(); PRow("Record a Repayment", titleColor = C.accent, leading = { Icon2("plus") }, onClick = { recording = true })
         Divider(56.dp); PRow("Mark as Settled", titleColor = C.accent, leading = { Icon2("checkmark.circle") }, onClick = {
-          if (left > 0) Store.update { it.copy(loanPayments = it.loanPayments + LoanPayment(loanId = id, amount = left, note = "Settled")) }
-          update { it.copy(closedAt = now()) }
+          if (left > 0) settling = true else update { it.copy(closedAt = now()) }
         })
       } else { Divider(); PRow("Reopen", titleColor = C.accent, leading = { Icon2("arrow.uturn.backward") }, onClick = { update { it.copy(closedAt = null) } }) }
     }
     group(footer = if (l.dueAt != null) "A reminder on the morning it's due." else null) {
       l.dueAt?.let { PRow("Due", value = "${shortDate.format(it.toDate())} ${it.toDate().year}"); Divider() }
       ToggleRow("Remind me", l.remind != false) { v -> update { it.copy(remind = v) } }
+      l.accountId?.let { a -> Divider(); PRow(if (l.lent) "Paid from" else "Received in", value = db.accounts.firstOrNull { it.id == a }?.name ?: "Account") }
       l.note?.let { Divider(); PRow("Note", value = it) }
     }
     if (payments.isNotEmpty()) group("Repayments") {
       payments.forEachIndexed { i, p ->
         if (i > 0) Divider()
-        PRow(p.note ?: "Repayment", subtitle = shortDate.format(p.occurredAt.toDate()) + " · hold to delete",
-          onLongClick = { Store.update { d -> d.copy(loanPayments = d.loanPayments.filterNot { it.id == p.id }, loans = d.loans.map { if (it.id == id) it.copy(closedAt = null) else it }) } }) {
+        val into = p.accountId?.let { a -> db.accounts.firstOrNull { it.id == a }?.name }?.let { " · $it" } ?: ""
+        PRow(p.note ?: "Repayment", subtitle = shortDate.format(p.occurredAt.toDate()) + into + " · hold to delete",
+          onLongClick = { Store.update { d -> LoanMoney.deletePayment(d, p.id) } }) {
           Text(Money.format(p.amount), style = T.amount(17), color = C.label)
         }
       }
     }
   }
-  if (recording) NameDialog("Record a repayment", "Amount (${Money.format(left)} left)", keyboard = KeyboardType.Decimal, onDismiss = { recording = false }) { t ->
-    Money.parse(t)?.let { p ->
-      Store.update { d -> d.copy(loanPayments = d.loanPayments + LoanPayment(loanId = id, amount = p), loans = d.loans.map { if (it.id == id && p >= left) it.copy(closedAt = now()) else it }) }
-      Services.refreshNotifications(); Ui.show("Recorded ${Money.format(p)}")
+  fun repay(p: Long, account: String?, note: String? = null) {
+    Store.update { d ->
+      val withPay = d.copy(loanPayments = d.loanPayments + LoanPayment(loanId = id, amount = p, accountId = account, note = note),
+        loans = d.loans.map { if (it.id == id && p >= left) it.copy(closedAt = now()) else it })
+      LoanMoney.sync(withPay, id)
     }
-    recording = false
+    Services.refreshNotifications()
   }
+  if (recording) RepaymentDialog(l, left, db.accounts, onDismiss = { recording = false }) { p, account ->
+    repay(p, account); recording = false; Ui.show("Recorded ${Money.format(p)}")
+  }
+  if (settling) AlertDialog(onDismissRequest = { settling = false }, containerColor = C.card,
+    title = { Text(if (l.lent) "Did ${l.person} pay back the ${Money.format(left)} left?" else "Did you pay back the ${Money.format(left)} left?", style = T.headline, color = C.label) },
+    text = { Text(if (l.accountId != null) "Paid back adds it to ${db.accounts.firstOrNull { it.id == l.accountId }?.name ?: "the account"}. Forgiven closes the loan without moving money." else "Forgiven closes the loan without moving money.", style = T.subhead, color = C.secondary) },
+    confirmButton = { TextButton({ settling = false; repay(left, l.accountId, "Settled"); update { it.copy(closedAt = now()) } }) { Text("Paid back", color = C.accent, style = T.headline) } },
+    dismissButton = { Row {
+      TextButton({ settling = false; repay(left, null, "Forgiven"); update { it.copy(closedAt = now()) } }) { Text("Forgiven", color = C.accent, style = T.body) }
+      TextButton({ settling = false }) { Text("Cancel", color = C.secondary, style = T.body) }
+    } })
   if (confirmDelete) AlertDialog(onDismissRequest = { confirmDelete = false }, containerColor = C.card,
     title = { Text("Delete this loan and its repayments?", style = T.headline, color = C.label) },
+    text = { Text("Their transfers are removed from your accounts too.", style = T.subhead, color = C.secondary) },
     confirmButton = { TextButton({
-      Store.update { d -> d.copy(loans = d.loans.filterNot { it.id == id }, loanPayments = d.loanPayments.filterNot { it.loanId == id }) }
+      Store.update { d -> LoanMoney.delete(d, id) }
       confirmDelete = false; Ui.pop()
     }) { Text("Delete", color = C.expense, style = T.headline) } },
     dismissButton = { TextButton({ confirmDelete = false }) { Text("Cancel", color = C.accent, style = T.body) } })
@@ -137,6 +152,9 @@ import java.time.LocalDate
   var note by remember { mutableStateOf(e?.note ?: "") }
   var remind by remember { mutableStateOf(e?.remind != false) }
   var picking by remember { mutableStateOf<Int?>(null) }
+  val choices = loanAccounts(db.accounts)
+  // New loans move money from/to your main account by default; older loans keep "Don't move money" until you pick one.
+  var account by remember { mutableStateOf(if (e != null) e.accountId ?: "" else choices.firstOrNull { it.kind == AccountType.Bank }?.id ?: choices.firstOrNull()?.id ?: "") }
   val valid = person.isNotBlank() && Money.parse(amount) != null
   PSheet({ Ui.sheet = null }) {
     SheetHeader(if (e == null) "New Loan" else "Edit Loan", canSave = valid, onCancel = { Ui.sheet = null }) {
@@ -145,8 +163,8 @@ import java.time.LocalDate
       val friendId = db.friends.firstOrNull { it.name.equals(name, true) }?.id
       val loan = (e ?: Loan(person = name, amount = paise)).copy(person = name, friendId = friendId, direction = if (lent) "lent" else "borrowed", amount = paise,
         startedAt = started.atTime(12, 0).atZone(zone).toInstant().toEpochMilli(), dueAt = due?.atTime(12, 0)?.atZone(zone)?.toInstant()?.toEpochMilli(),
-        note = note.trim().ifBlank { null }, remind = remind)
-      Store.update { d -> d.copy(loans = if (e != null) d.loans.map { if (it.id == e.id) loan else it } else d.loans + loan) }
+        note = note.trim().ifBlank { null }, remind = remind, accountId = account.ifBlank { null })
+      Store.update { d -> LoanMoney.sync(d.copy(loans = if (e != null) d.loans.map { if (it.id == e.id) loan else it } else d.loans + loan), loan.id) }
       Services.refreshNotifications()
       Ui.sheet = null
     }
@@ -159,6 +177,10 @@ import java.time.LocalDate
         }
         Divider(); FieldRow(amount, { amount = it }, "Amount", number = true)
         Divider(); PRow("On", value = "${shortDate.format(started)} ${started.year}", valueColor = C.accent, onClick = { picking = 0 })
+      }
+      group(footer = if (account.isBlank()) "Only tracked here: no account balance changes." else
+        "Recorded as a transfer, so ${if (lent) "it leaves" else "it arrives in"} this account without counting as spending or income. Repayments go the other way.") {
+        PickerRow(if (lent) "Paid from" else "Received in", listOf("" to "Don't move money") + choices.map { it.id to it.name }, account) { account = it }
       }
       group {
         ToggleRow("Due date", due != null) { due = if (it) LocalDate.now().plusMonths(1) else null }
@@ -246,4 +268,24 @@ object DataCleanup {
     Prefs.set("onboarded", false)
     Services.refreshWidget()
   }
+}
+
+/** Accounts money can move to or from for a loan (not archived, not the hidden Loans account). */
+fun loanAccounts(accounts: List<Account>) = accounts.filter { it.archivedAt == null && it.id != LoanMoney.ACCOUNT }.sortedBy { it.sortOrder }
+
+/** Amount + which account the repayment came into (lent) or went out of (borrowed). */
+@Composable fun RepaymentDialog(l: Loan, left: Long, accounts: List<Account>, onDismiss: () -> Unit, onSave: (Long, String?) -> Unit) {
+  var t by remember { mutableStateOf("") }
+  val choices = loanAccounts(accounts)
+  var account by remember { mutableStateOf(l.accountId?.takeIf { a -> choices.any { it.id == a } } ?: choices.firstOrNull()?.id ?: "") }
+  AlertDialog(onDismissRequest = onDismiss, containerColor = C.card, title = { Text("Record a repayment", style = T.headline, color = C.label) },
+    text = {
+      Column {
+        OutlinedTextField(t, { t = it }, singleLine = true, placeholder = { Text("Amount (${Money.format(left)} left)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+        Spacer(Modifier.height(8.dp))
+        PickerRow(if (l.lent) "Into" else "From", listOf("" to "Don't move money") + choices.map { it.id to it.name }, account) { account = it }
+      }
+    },
+    confirmButton = { TextButton({ Money.parse(t)?.let { onSave(it, account.ifBlank { null }) } }) { Text("Add", color = C.accent, style = T.headline) } },
+    dismissButton = { TextButton(onDismiss) { Text("Cancel", color = C.accent, style = T.body) } })
 }

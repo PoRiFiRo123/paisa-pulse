@@ -28,11 +28,11 @@ import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.sqrt
 
-@Composable fun InsightsScreen() {
+@Composable fun InsightsScreen(initialKind: PeriodKind = PeriodKind.Month) {
   val db by Store.db.collectAsState()
   val l = remember(db) { Lookups(db) }
   var offset by remember { mutableIntStateOf(0) }
-  var kind by remember { mutableStateOf(PeriodKind.Month) }
+  var kind by remember { mutableStateOf(initialKind) }
   var customStart by remember { mutableStateOf(LocalDate.now().minusDays(29)) }
   var customEnd by remember { mutableStateOf(LocalDate.now()) }
   var picking by remember { mutableStateOf<Int?>(null) }

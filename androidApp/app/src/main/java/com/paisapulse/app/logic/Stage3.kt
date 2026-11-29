@@ -1,9 +1,12 @@
 package com.paisapulse.app.logic
 
+import com.paisapulse.app.data.Account
+import com.paisapulse.app.data.Db
 import com.paisapulse.app.data.Loan
 import com.paisapulse.app.data.LoanPayment
 import com.paisapulse.app.data.Txn
 import com.paisapulse.app.data.TxnType
+import com.paisapulse.app.data.now
 import java.net.URLEncoder
 import java.time.Instant
 
@@ -104,4 +107,70 @@ object Cleanup {
 object LoanMath {
   fun repaid(l: Loan, payments: List<LoanPayment>) = payments.filter { it.loanId == l.id }.sumOf { it.amount }
   fun outstanding(l: Loan, payments: List<LoanPayment>) = maxOf(0L, l.amount - repaid(l, payments))
+}
+
+/**
+ * Loans move money: lending takes it out of an account, a repayment puts it back (borrowing the other way round).
+ * Each is a transfer to or from a hidden, archived "Loans" account, so balances and Activity show it while
+ * spending, income and net worth don't count it. Same as iOS LoanMoney.
+ */
+object LoanMoney {
+  const val ACCOUNT = "loans"
+
+  fun account() = Account(id = ACCOUNT, name = "Loans", type = "cash", color = "#E5484D", icon = "banknote.fill", excludeFromTotals = true, archivedAt = now())
+
+  /** (from, to): money goes out of [account] when lending or paying back what you borrowed. */
+  fun legs(lent: Boolean, start: Boolean, account: String) = if (lent == start) account to ACCOUNT else ACCOUNT to account
+
+  fun startPayee(l: Loan) = if (l.lent) "Lent to ${l.person}" else "Borrowed from ${l.person}"
+  fun repayPayee(l: Loan) = if (l.lent) "${l.person} paid back" else "Paid back ${l.person}"
+
+  private fun upsert(d0: Db, txnId: String?, account: String?, amount: Long, at: Long, payee: String, lent: Boolean, start: Boolean): Pair<Db, String?> {
+    var d = d0
+    val existing = txnId?.let { id -> d.transactions.firstOrNull { it.id == id } }
+    if (account == null || amount <= 0) {
+      if (existing != null && existing.deletedAt == null) d = d.copy(transactions = d.transactions.map { if (it.id == existing.id) it.copy(deletedAt = now(), updatedAt = now()) else it })
+      return d to null
+    }
+    if (d.accounts.none { it.id == ACCOUNT }) d = d.copy(accounts = d.accounts + account())
+    val (from, to) = legs(lent, start, account)
+    return if (existing != null) {
+      d.copy(transactions = d.transactions.map {
+        if (it.id == existing.id) it.copy(type = "transfer", accountId = from, toAccountId = to, categoryId = null, amount = amount, occurredAt = at,
+          payee = payee, deletedAt = null, updatedAt = now()) else it
+      }) to existing.id
+    } else {
+      val t = Txn(type = "transfer", amount = amount, accountId = from, toAccountId = to, payee = payee, occurredAt = at, source = "loan")
+      d.copy(transactions = d.transactions + t) to t.id
+    }
+  }
+
+  /** Brings a loan's transfers (the loan and each repayment) in line with it. Call after any change to the loan or its repayments. */
+  fun sync(d0: Db, loanId: String): Db {
+    var d = d0
+    val l = d.loans.firstOrNull { it.id == loanId } ?: return d
+    val (d1, id) = upsert(d, l.txnId, l.accountId, l.amount, l.startedAt, startPayee(l), l.lent, true)
+    d = d1.copy(loans = d1.loans.map { if (it.id == loanId) it.copy(txnId = id) else it })
+    d.loanPayments.filter { it.loanId == loanId }.forEach { p ->
+      val (d2, pid) = upsert(d, p.txnId, p.accountId, p.amount, p.occurredAt, repayPayee(l), l.lent, false)
+      d = d2.copy(loanPayments = d2.loanPayments.map { if (it.id == p.id) it.copy(txnId = pid) else it })
+    }
+    return d
+  }
+
+  /** Deletes the loan, its repayments and their transfers (soft delete, like any transaction). */
+  fun delete(d: Db, loanId: String): Db {
+    val l = d.loans.firstOrNull { it.id == loanId } ?: return d
+    val ids = (listOfNotNull(l.txnId) + d.loanPayments.filter { it.loanId == loanId }.mapNotNull { it.txnId }).toSet()
+    return d.copy(loans = d.loans.filter { it.id != loanId }, loanPayments = d.loanPayments.filter { it.loanId != loanId },
+      transactions = d.transactions.map { if (it.id in ids && it.deletedAt == null) it.copy(deletedAt = now(), updatedAt = now()) else it })
+  }
+
+  /** Removes one repayment and its transfer, and reopens the loan. */
+  fun deletePayment(d: Db, paymentId: String): Db {
+    val p = d.loanPayments.firstOrNull { it.id == paymentId } ?: return d
+    return d.copy(loanPayments = d.loanPayments.filter { it.id != paymentId },
+      loans = d.loans.map { if (it.id == p.loanId) it.copy(closedAt = null) else it },
+      transactions = d.transactions.map { if (it.id == p.txnId && it.deletedAt == null) it.copy(deletedAt = now(), updatedAt = now()) else it })
+  }
 }

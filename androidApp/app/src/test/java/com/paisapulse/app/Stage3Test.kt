@@ -1,5 +1,7 @@
 package com.paisapulse.app
 
+import com.paisapulse.app.data.Account
+import com.paisapulse.app.data.Db
 import com.paisapulse.app.data.Loan
 import com.paisapulse.app.data.LoanPayment
 import com.paisapulse.app.data.Txn
@@ -51,5 +53,34 @@ class Stage3Test {
     val l = Loan(person = "Ashwin", amount = 10_000)
     val p = listOf(LoanPayment(loanId = l.id, amount = 4_000), LoanPayment(loanId = "other", amount = 1))
     assertEquals(6_000L, LoanMath.outstanding(l, p))
+  }
+
+  @Test fun loansMoveMoney() {
+    val bank = Account(id = "axis", name = "Axis", openingBalance = 10_000_00)
+    val loan = Loan(id = "l", person = "Porifiro", amount = 2_600_00, accountId = "axis")
+    var d = LoanMoney.sync(Db(accounts = listOf(bank), loans = listOf(loan)), "l")
+    fun bal() = Ledger.balances(d.accounts, d.transactions)["axis"]
+    // Lending: a transfer out to the hidden Loans account; not spending.
+    assertEquals(7_400_00L, bal())
+    val t = d.transactions.single()
+    assertEquals("transfer" to ("axis" to LoanMoney.ACCOUNT), t.type to (t.accountId to t.toAccountId))
+    assertEquals(d.loans.single().txnId, t.id)
+    assertEquals(true, d.accounts.first { it.id == LoanMoney.ACCOUNT }.archivedAt != null)
+    // Paid back into Axis.
+    d = LoanMoney.sync(d.copy(loanPayments = listOf(LoanPayment(id = "p", loanId = "l", amount = 2_600_00, accountId = "axis"))), "l")
+    assertEquals(10_000_00L, bal())
+    // Forgiven repayment: no money moves.
+    d = LoanMoney.sync(d.copy(loanPayments = d.loanPayments + LoanPayment(id = "f", loanId = "l", amount = 100, accountId = null)), "l")
+    assertEquals(2, d.transactions.size)
+    // Edit: borrowed instead of lent flips both transfers.
+    d = LoanMoney.sync(d.copy(loans = d.loans.map { it.copy(direction = "borrowed") }), "l")
+    assertEquals(10_000_00L, bal())
+    assertEquals(LoanMoney.ACCOUNT, d.transactions.first { it.id == d.loans.single().txnId }.accountId)
+    // Deleting a repayment removes its transfer; deleting the loan removes the rest.
+    d = LoanMoney.deletePayment(d, "p")
+    assertEquals(12_600_00L, bal())
+    d = LoanMoney.delete(d, "l")
+    assertEquals(10_000_00L, bal())
+    assertEquals(0, d.loans.size + d.loanPayments.size)
   }
 }

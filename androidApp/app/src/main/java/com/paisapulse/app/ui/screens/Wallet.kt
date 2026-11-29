@@ -79,18 +79,19 @@ val AccountType.order get() = when (this) { AccountType.Bank -> 0; AccountType.C
         active.forEachIndexed { i, a ->
           Box(Modifier.zIndex(i.toFloat()).pressScale().shadow(14.dp, RoundedCornerShape(24.dp), ambientColor = Color.Black.copy(alpha = 0.25f))
             .combinedClickableCompat({ Ui.push(Route.AccountDetail(a.id)) }, {})) {
-            WalletCard(a, b[a.id] ?: 0, db.cards.filter { it.accountId == a.id && it.archivedAt == null })
+            WalletCard(a, b[a.id] ?: 0, db.cards.filter { it.accountId == a.id && it.archivedAt == null }, peek = i < active.lastIndex)
           }
         }
       }
     }
-    val archived = db.accounts.filter { it.archivedAt != null }
+    val archived = db.accounts.filter { it.archivedAt != null && it.id != LoanMoney.ACCOUNT }
     if (archived.isNotEmpty()) group("Archived") { archived.forEachIndexed { i, a -> if (i > 0) Divider(64.dp); AccountRow(a, b[a.id] ?: 0) } }
   }
 }
 
 /** An account drawn as a card: gradient in its colour, balance, and a peek of its linked cards. */
-@Composable fun WalletCard(a: Account, balance: Long, cards: List<PaymentCard>) {
+/** [peek]: covered by the next card in the stack, so the balance also shows on the visible top strip. */
+@Composable fun WalletCard(a: Account, balance: Long, cards: List<PaymentCard>, peek: Boolean = false) {
   val base = hex(a.color)
   val primary = cards.firstOrNull { it.kind == "credit" } ?: cards.firstOrNull()
   Box(Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(24.dp))
@@ -109,7 +110,10 @@ val AccountType.order get() = when (this) { AccountType.Bank -> 0; AccountType.C
           Text(a.name, style = T.headline, color = Color.White, maxLines = 1)
           Text(a.institution ?: a.kind.label, style = T.caption, color = Color.White.copy(alpha = 0.75f), maxLines = 1)
         }
-        primary?.let { NetworkMark(it.network) }
+        if (peek) Column(horizontalAlignment = Alignment.End) {
+          Text(Money.format(balance, Prefs.hideAmounts), style = T.amount(17, FontWeight.SemiBold), color = Color.White, maxLines = 1)
+          Text(if (balance < 0) (if (a.kind == AccountType.Card) "Due" else "Overdrawn") else "Balance", style = T.caption, color = Color.White.copy(alpha = 0.75f))
+        } else primary?.let { NetworkMark(it.network) }
       }
       Spacer(Modifier.weight(1f))
       Text(if (balance < 0) (if (a.kind == AccountType.Card) "Due" else "Overdrawn") else "Balance", style = T.caption, color = Color.White.copy(alpha = 0.75f))

@@ -9,8 +9,18 @@ import SwiftUI
 /// and the app looks frozen. Value links (`NavigationLink(value: NavRoute.trip(id))`) live in the
 /// stack's path instead, so the open screen stays put whatever happens to the list behind it.
 /// Every tab's `NavigationStack` registers `navDestinations()` (see `TabStack` in RootView).
+///
+/// Screens that push value links (Splits, Loans) must themselves be reached by a value link: a
+/// destination-style link followed by a value link makes the stack show the same screen twice.
 enum NavRoute: Hashable {
   case planning
+  case splits
+  case loans
+  case bills
+  case budgets
+  case inbox
+  /// Insights on a period ("week", "month"…).
+  case insights(String)
   case trip(String)
   case account(String)
   case loan(String)
@@ -30,6 +40,12 @@ struct NavRouteView: View {
   var body: some View {
     switch route {
     case .planning: PlanningView()
+    case .splits: SplitsView()
+    case .loans: LoansView()
+    case .bills: BillsView()
+    case .budgets: BudgetsView()
+    case .inbox: InboxView()
+    case .insights(let k): InsightsView(kind: PeriodKind(rawValue: k) ?? .month)
     case .trip(let id): TripByID(id: id)
     case .account(let id): AccountByID(id: id)
     case .loan(let id): LoanByID(id: id)

@@ -29,6 +29,7 @@ enum Notifier {
       guard left > 0 else { continue }
       let content = UNMutableNotificationContent()
       content.title = l.lent ? "\(l.person) is due to pay you back" : "Loan from \(l.person) is due"
+      content.userInfo = ["link": "paisapulse://open/loan?id=\(l.id)"]
       content.body = "\(Money.format(left)) \(l.lent ? "to get back" : "to pay back") today."
       content.sound = .default
       let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: at)
@@ -47,6 +48,7 @@ enum Notifier {
         guard remind > .now else { continue }
         let content = UNMutableNotificationContent()
         content.title = "\(a.name) bill due \(due.formatted(.dateTime.weekday(.wide)))"
+        content.userInfo = ["link": "paisapulse://open/bills"]
         content.body = "\(Money.format(owed)) to pay by \(due.formatted(.dateTime.day().month())). Pay on time to avoid interest."
         content.sound = .default
         let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: remind)
@@ -60,6 +62,7 @@ enum Notifier {
         guard remind > .now else { continue }
         let content = UNMutableNotificationContent()
         content.title = "\(b.title) due \(b.due.formatted(.dateTime.weekday(.wide)))"
+        content.userInfo = ["link": "paisapulse://open/bills"]
         content.body = "\(Money.format(b.amount)) on \(b.due.formatted(.dateTime.day().month())). It'll be added automatically."
         content.sound = .default
         let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: remind)
@@ -69,6 +72,7 @@ enum Notifier {
     if d.bool(forKey: PrefKey.notifyWeekly) {
       let content = UNMutableNotificationContent()
       content.title = "Your week in money"
+      content.userInfo = ["link": "paisapulse://open/insights?period=week"]
       content.body = "See what you spent this week and how your budgets look."
       var comps = DateComponents(); comps.weekday = 1; comps.hour = 19
       center.add(UNNotificationRequest(identifier: "weekly", content: content, trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: true)))
@@ -96,6 +100,7 @@ enum Notifier {
       let name = p.budget.categoryId.flatMap { cats[$0]?.name } ?? "Your"
       let content = UNMutableNotificationContent()
       content.title = level == 100 ? "\(name) budget used up" : "\(name) budget at 80%"
+      content.userInfo = ["link": "paisapulse://open/budgets"]
       content.body = level == 100 ? "You've spent \(Money.format(p.spent)) of \(Money.format(p.budget.amount)) this \(p.budget.period == "weekly" ? "week" : "month")."
         : "\(Money.format(p.left)) left this \(p.budget.period == "weekly" ? "week" : "month")."
       content.sound = .default

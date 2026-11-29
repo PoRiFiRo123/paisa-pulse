@@ -143,3 +143,46 @@ final class CardNumberTests: XCTestCase {
     XCTAssertNil(CardNumber.parse(["Call 1800 419 5555", "08/29"]))
   }
 }
+
+/// Loans move money through the hidden Loans account (same cases as Android Stage3Test.loansMoveMoney).
+@MainActor
+final class LoanMoneyTests: XCTestCase {
+  func testLoansMoveMoney() throws {
+    let container = Store.makeContainer(inMemory: true)
+    let context = container.mainContext
+    let bank = Account(id: "axis", name: "Axis", type: .bank, openingBalance: 10_000_00, color: "#000000", icon: "building.columns.fill")
+    context.insert(bank)
+    let loan = Loan(id: "l", person: "Porifiro", amount: 2_600_00)
+    loan.accountId = "axis"
+    context.insert(loan)
+    LoanMoney.sync(loan, context: context)
+    try context.save()
+    func bal() throws -> Int? {
+      Ledger.balances(accounts: try context.fetch(FetchDescriptor<Account>()), txns: try context.fetch(FetchDescriptor<Txn>()))["axis"]
+    }
+    XCTAssertEqual(try bal(), 7_400_00)
+    let t = try XCTUnwrap(try context.fetch(FetchDescriptor<Txn>()).first)
+    XCTAssertEqual(t.type, .transfer)
+    XCTAssertEqual(t.toAccountId, LoanMoney.accountId)
+    XCTAssertEqual(loan.txnId, t.id)
+
+    let pay = LoanPayment(id: "p", loanId: "l", amount: 2_600_00)
+    pay.accountId = "axis"
+    context.insert(pay)
+    LoanMoney.sync(loan, context: context)
+    try context.save()
+    XCTAssertEqual(try bal(), 10_000_00)
+
+    loan.direction = "borrowed"
+    LoanMoney.sync(loan, context: context)
+    try context.save()
+    XCTAssertEqual(try bal(), 10_000_00)
+    XCTAssertEqual(try context.fetch(FetchDescriptor<Txn>()).first { $0.id == loan.txnId }?.accountId, LoanMoney.accountId)
+
+    LoanMoney.removeTxn(pay.txnId, context: context)
+    context.delete(pay)
+    try context.save()
+    XCTAssertEqual(try bal(), 12_600_00)
+    withExtendedLifetime(container) {}
+  }
+}
