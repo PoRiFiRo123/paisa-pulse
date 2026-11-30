@@ -101,7 +101,7 @@ struct InsightsView: View {
         Section("Month-end forecast") { ForecastCard(forecast: f, hidden: false) }
       }
       if kind == .month {
-        Section { NavigationLink { RecapView(offset: offset == 0 ? -1 : offset) } label: { Label("Monthly Recap", systemImage: "sparkles") } }
+        Section { NavigationLink(value: NavRoute.recap(offset == 0 ? -1 : offset)) { Label("Monthly Recap", systemImage: "sparkles") } }
       }
 
       let inRange = txns.filter { range.contains($0.occurredAt) }
@@ -187,7 +187,7 @@ struct CalendarView: View {
       Section {
         if dayTxns.isEmpty { Text("Nothing on this day").foregroundStyle(.secondary) }
         ForEach(dayTxns) { t in
-          NavigationLink { TransactionDetailView(txn: t) } label: { TxnRow(txn: t, lookups: lookups) }.txnActions(t)
+          NavigationLink(value: NavRoute.txn(t.id)) { TxnRow(txn: t, lookups: lookups) }.txnActions(t)
         }
         Button { router.add = AddRequest(type: .expense, date: selected.addingTimeInterval(12 * 3600)) } label: {
           Label("Add on \(selected.formatted(.dateTime.day().month()))", systemImage: "plus")

@@ -4,6 +4,7 @@ Newest first. Every push to `main` becomes a GitHub Release `build-<number>` wit
 `PaisaPulse.apk` (Android) and `PaisaPulse.ipa` (iPhone, free Apple ID). See [docs/INSTALL.md](docs/INSTALL.md).
 
 ## [Unreleased]
+- iPhone: Monthly Recap from Insights no longer freezes the app.
 - Loans move money: pick the account when you lend or borrow; repayments go back into an account. Shown in Activity and balances as transfers, not spending. Settling asks whether it was paid back or forgiven.
 - iPhone: opening a person or loan from Splits/Loans no longer shows the screen twice.
 - Accounts: every card in the stack shows its balance.
