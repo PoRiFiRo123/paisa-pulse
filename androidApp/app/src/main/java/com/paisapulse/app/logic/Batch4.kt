@@ -128,7 +128,7 @@ object HomeSections {
     Triple("forecast", "Month-end forecast", "chart.line.uptrend.xyaxis"), Triple("cards", "Card bills", "creditcard.fill"),
     Triple("categories", "Where it went", "chart.pie.fill"), Triple("budgets", "Budgets", "gauge.with.dots.needle.67percent"),
     Triple("goals", "Goals", "target"), Triple("upcoming", "Next 7 days", "calendar"), Triple("recap", "Monthly recap", "sparkles"),
-    Triple("recent", "Recent", "clock.fill"),
+    Triple("people", "Splits and loans", "person.2.fill"), Triple("recent", "Recent", "clock.fill"),
   )
   fun order(saved: String): List<String> {
     val known = all.map { it.first }.toSet()

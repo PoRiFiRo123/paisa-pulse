@@ -83,4 +83,13 @@ class Stage3Test {
     assertEquals(10_000_00L, bal())
     assertEquals(0, d.loans.size + d.loanPayments.size)
   }
+
+  @Test fun peopleMoneySummary() {
+    val entries = listOf(com.paisapulse.app.data.SplitEntry(id = "a", friendId = "x", amount = 500), com.paisapulse.app.data.SplitEntry(id = "b", friendId = "y", amount = -200))
+    val loans = listOf(Loan(id = "l1", person = "A", amount = 1000), Loan(id = "l2", person = "B", direction = "borrowed", amount = 300),
+      Loan(id = "l3", person = "C", amount = 50, closedAt = 1))
+    val s = PeopleMoney.summary(entries, loans, listOf(LoanPayment(loanId = "l1", amount = 400)))
+    assertEquals(PeopleMoney.Summary(500, 200, 600, 300), s)
+    assertEquals(true, PeopleMoney.summary(emptyList(), emptyList(), emptyList()).isEmpty)
+  }
 }

@@ -180,6 +180,21 @@ enum LoanMoney {
   }
 }
 
+/// What's open with people: split balances and open loans, for Home's "Splits and loans" section.
+enum PeopleMoney {
+  struct Summary: Equatable { var owedToYou = 0, youOwe = 0, toGetBack = 0, toPayBack = 0
+    var isEmpty: Bool { owedToYou == 0 && youOwe == 0 && toGetBack == 0 && toPayBack == 0 } }
+  static func summary(entries: [SplitEntry], loans: [Loan], payments: [LoanPayment]) -> Summary {
+    var s = Summary()
+    for b in Splits.balances(entries).values { if b > 0 { s.owedToYou += b } else { s.youOwe -= b } }
+    for l in loans where l.closedAt == nil {
+      let left = LoanMath.outstanding(l, payments)
+      if l.lent { s.toGetBack += left } else { s.toPayBack += left }
+    }
+    return s
+  }
+}
+
 enum LoanMath {
   static func repaid(_ loan: Loan, _ payments: [LoanPayment]) -> Int { payments.filter { $0.loanId == loan.id }.reduce(0) { $0 + $1.amount } }
   static func outstanding(_ loan: Loan, _ payments: [LoanPayment]) -> Int { max(0, loan.amount - repaid(loan, payments)) }

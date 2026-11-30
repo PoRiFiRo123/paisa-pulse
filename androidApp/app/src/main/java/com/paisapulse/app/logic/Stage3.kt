@@ -114,6 +114,19 @@ object LoanMath {
  * Each is a transfer to or from a hidden, archived "Loans" account, so balances and Activity show it while
  * spending, income and net worth don't count it. Same as iOS LoanMoney.
  */
+/** What's open with people: split balances and open loans, for Home's "Splits and loans" section. Same as iOS PeopleMoney. */
+object PeopleMoney {
+  data class Summary(val owedToYou: Long = 0, val youOwe: Long = 0, val toGetBack: Long = 0, val toPayBack: Long = 0) {
+    val isEmpty get() = owedToYou == 0L && youOwe == 0L && toGetBack == 0L && toPayBack == 0L
+  }
+  fun summary(entries: List<com.paisapulse.app.data.SplitEntry>, loans: List<Loan>, payments: List<LoanPayment>): Summary {
+    val b = Splits.balances(entries).values
+    val open = loans.filter { it.closedAt == null }
+    return Summary(b.filter { it > 0 }.sum(), -b.filter { it < 0 }.sum(),
+      open.filter { it.lent }.sumOf { LoanMath.outstanding(it, payments) }, open.filter { !it.lent }.sumOf { LoanMath.outstanding(it, payments) })
+  }
+}
+
 object LoanMoney {
   const val ACCOUNT = "loans"
 
