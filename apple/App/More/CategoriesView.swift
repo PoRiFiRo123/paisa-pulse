@@ -190,6 +190,7 @@ struct BudgetFormView: View {
   @State private var categoryId: String?
   @State private var period = "monthly"
   @State private var amount = ""
+  @State private var rollover = false
 
   var body: some View {
     Form {
@@ -203,6 +204,13 @@ struct BudgetFormView: View {
       }
       .pickerStyle(.segmented)
       TextField("Limit, e.g. 20000", text: $amount).keyboardType(.decimalPad)
+      if period == "monthly" {
+        Section {
+          Toggle("Roll Over", isOn: $rollover)
+        } footer: {
+          Text("What's left at the end of a month is added to the next month's limit. Going over takes it off the next month instead.")
+        }
+      }
     }
     .navigationTitle(budget == nil ? "New Budget" : "Edit Budget")
     .navigationBarTitleDisplayMode(.inline)
@@ -212,7 +220,7 @@ struct BudgetFormView: View {
         Button("Save") {
           guard let p = Money.parse(amount) else { return }
           let b = budget ?? Budget(categoryId: categoryId, period: period, amount: p)
-          b.categoryId = categoryId; b.period = period; b.amount = p; b.updatedAt = .now
+          b.categoryId = categoryId; b.period = period; b.amount = p; b.updatedAt = .now; b.rollover = period == "monthly" && rollover
           if budget == nil { context.insert(b) }
           try? context.save(); dismiss()
         }
@@ -220,7 +228,7 @@ struct BudgetFormView: View {
       }
     }
     .onAppear {
-      if let b = budget { categoryId = b.categoryId; period = b.period; amount = String(b.amount / 100) }
+      if let b = budget { categoryId = b.categoryId; period = b.period; amount = String(b.amount / 100); rollover = b.rollover }
     }
   }
 }

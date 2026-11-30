@@ -39,11 +39,11 @@ Features we haven't seen in other Indian money apps:
 - Auto-capture: bank SMS and payment notifications on Android; a Shortcuts automation on iPhone. OTPs, payment requests, failed payments, due-date reminders and offers are ignored.
 - Screenshots: Google Pay, PhonePe, Paytm, CRED and bank app payment screenshots are read on the device (Apple Vision / Google ML Kit). Share a screenshot straight to the app.
 - Statements: PDF (including password-protected), CSV and Excel statements from Axis Bank, Bank of Baroda, HDFC Bank, ICICI Bank and SBI, including their credit cards. Other banks work through a column-matching step. Credit card bill payments and ATM withdrawals are recognised as transfers, not spending.
-- Budgets: monthly or weekly, overall or per category, with alerts at 80% and 100%.
+- Budgets: monthly or weekly, overall or per category, with alerts at 80% and 100%, and an optional monthly roll-over of what is left.
 - Bills: card dues (from the last statement) and recurring bills on one timeline, with reminders.
 - Recurring transactions and subscription detection.
 - Splits: split equally, by amount or by shares; who paid; groups with settle-up; request money with a UPI QR code and a pay link.
-- Loans: money lent and borrowed, part repayments and due-date reminders.
+- Lent & Borrowed: money you lent friends or borrowed, moved in and out of your accounts, with part repayments and due-date reminders.
 - Trips: any currency, converted to rupees including the card's forex markup (default 3.5% + 18% GST).
 - Net worth: what you have and owe by account type, month after month; manual values for investments.
 - Reports: a monthly recap ("what changed") and a full A4 PDF report.
@@ -80,7 +80,7 @@ Features we haven't seen in other Indian money apps:
 
 ## FAQ
 
-**How is it different from other expense trackers?** It does the work of several apps: automatic capture on Android and iPhone, payment screenshots, statement import, splits with UPI requests, trips priced with your card's forex markup, loans, card bills and net worth. It's free with no ads or limits, needs no account, and your spending stays on your phone.
+**How is it different from other expense trackers?** It does the work of several apps: automatic capture on Android and iPhone, payment screenshots, statement import, splits with UPI requests, trips priced with your card's forex markup, money lent and borrowed, card bills and net worth. It's free with no ads or limits, needs no account, and your spending stays on your phone.
 
 **Is Paisa Pulse really free?** Yes. Everything listed here is free, with no ads and no limits. A Pro plan for shared extras will come later, and it will be optional.
 

@@ -130,7 +130,7 @@ object PeopleMoney {
 object LoanMoney {
   const val ACCOUNT = "loans"
 
-  fun account() = Account(id = ACCOUNT, name = "Loans", type = "cash", color = "#E5484D", icon = "banknote.fill", excludeFromTotals = true, archivedAt = now())
+  fun account() = Account(id = ACCOUNT, name = "Lent & Borrowed", type = "cash", color = "#E5484D", icon = "banknote.fill", excludeFromTotals = true, archivedAt = now())
 
   /** (from, to): money goes out of [account] when lending or paying back what you borrowed. */
   fun legs(lent: Boolean, start: Boolean, account: String) = if (lent == start) account to ACCOUNT else ACCOUNT to account
@@ -145,7 +145,9 @@ object LoanMoney {
       if (existing != null && existing.deletedAt == null) d = d.copy(transactions = d.transactions.map { if (it.id == existing.id) it.copy(deletedAt = now(), updatedAt = now()) else it })
       return d to null
     }
-    if (d.accounts.none { it.id == ACCOUNT }) d = d.copy(accounts = d.accounts + account())
+    // Created on first use; renamed from the old "Loans" so Activity reads "Axis → Lent & Borrowed".
+    d = if (d.accounts.none { it.id == ACCOUNT }) d.copy(accounts = d.accounts + account())
+      else d.copy(accounts = d.accounts.map { if (it.id == ACCOUNT && it.name != account().name) it.copy(name = account().name) else it })
     val (from, to) = legs(lent, start, account)
     return if (existing != null) {
       d.copy(transactions = d.transactions.map {

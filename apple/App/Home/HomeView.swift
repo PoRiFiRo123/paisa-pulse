@@ -222,7 +222,7 @@ struct HomeView: View {
     case "people":
       let pm = PeopleMoney.summary(entries: splitEntries, loans: loans, payments: loanPayments)
       if !pm.isEmpty {
-        Section("Splits and loans") {
+        Section("Splits, Lent & Borrowed") {
           if pm.owedToYou > 0 || pm.youOwe > 0 {
             NavigationLink(value: NavRoute.splits) {
               peopleRow("Splits", "person.2.fill", "#5E5CE6", owed: pm.owedToYou, owe: pm.youOwe, owedLabel: "owed to you", oweLabel: "you owe")
@@ -230,7 +230,7 @@ struct HomeView: View {
           }
           if pm.toGetBack > 0 || pm.toPayBack > 0 {
             NavigationLink(value: NavRoute.loans) {
-              peopleRow("Loans", "arrow.left.arrow.right.circle.fill", "#FF9500", owed: pm.toGetBack, owe: pm.toPayBack, owedLabel: "to get back", oweLabel: "to pay back")
+              peopleRow("Lent & Borrowed", "arrow.left.arrow.right.circle.fill", "#FF9500", owed: pm.toGetBack, owe: pm.toPayBack, owedLabel: "to get back", oweLabel: "to pay back")
             }
           }
         }
@@ -359,6 +359,11 @@ struct BudgetRow: View {
           .rolling(progress.left)
       }
       LiquidProgress(value: progress.ratio, tint: progress.over ? Color.expense : progress.ratio > 0.8 ? .orange : Color(hex: c?.color ?? "#5E5CE6"))
+      if progress.carried != 0 {
+        Label(progress.carried > 0 ? "\(Money.format(progress.carried, hidden: hidden)) rolled over from last month"
+              : "\(Money.format(-progress.carried, hidden: hidden)) taken off for last month",
+              systemImage: "arrow.uturn.forward").font(.caption).foregroundStyle(.secondary)
+      }
     }
     .padding(.vertical, 4)
   }

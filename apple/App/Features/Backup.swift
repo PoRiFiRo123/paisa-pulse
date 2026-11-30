@@ -63,7 +63,7 @@ struct BackupFile: Codable {
     var id, type: String; var amount: Int; var accountId: String; var toAccountId, categoryId, payee, note: String?
     var frequency: String; var interval: Int; var startAt, nextAt: Int64; var endAt, pausedAt: Int64?; var createdAt, updatedAt: Int64
   }
-  struct BudgetDTO: Codable { var id: String; var categoryId: String?; var period: String?; var amount: Int; var createdAt, updatedAt: Int64 }
+  struct BudgetDTO: Codable { var id: String; var categoryId: String?; var period: String?; var amount: Int; var createdAt, updatedAt: Int64; var rollover: Bool? = nil }
   struct FriendDTO: Codable { var id, name: String; var upiId: String?; var createdAt: Int64; var phone: String?; var userId: String? }
   struct SplitDTO: Codable { var id, friendId: String; var txnId: String?; var amount: Int; var note: String?; var occurredAt, createdAt: Int64; var groupId: String? }
   struct GroupDTO: Codable { var id, name: String; var memberIds: [String]; var createdAt: Int64 }
@@ -167,7 +167,7 @@ enum BackupCodec {
               startAt: ms($0.startAt), nextAt: ms($0.nextAt), endAt: msOpt($0.endAt), pausedAt: msOpt($0.pausedAt),
               createdAt: ms($0.createdAt), updatedAt: ms($0.updatedAt))
       },
-      budgets: budgets.map { .init(id: $0.id, categoryId: $0.categoryId, period: $0.period, amount: $0.amount, createdAt: ms($0.createdAt), updatedAt: ms($0.updatedAt)) },
+      budgets: budgets.map { .init(id: $0.id, categoryId: $0.categoryId, period: $0.period, amount: $0.amount, createdAt: ms($0.createdAt), updatedAt: ms($0.updatedAt), rollover: $0.rollover ? true : nil) },
       savedFilters: filters.map { .init(id: $0.id, name: $0.name, filters: $0.filters, sortOrder: $0.sortOrder, createdAt: ms($0.createdAt), updatedAt: ms($0.updatedAt)) },
       importBatches: batches.map { .init(id: $0.id, accountId: $0.accountId, fileName: $0.fileName, template: $0.template, count: $0.count,
                                          createdAt: ms($0.createdAt), undoneAt: msOpt($0.undoneAt)) },
@@ -262,7 +262,9 @@ enum BackupCodec {
                                    createdAt: date(r.createdAt), updatedAt: date(r.updatedAt)))
     }
     for b in file.budgets ?? [] {
-      context.insert(Budget(id: b.id, categoryId: b.categoryId, period: b.period ?? "monthly", amount: b.amount, createdAt: date(b.createdAt), updatedAt: date(b.updatedAt)))
+      let budget = Budget(id: b.id, categoryId: b.categoryId, period: b.period ?? "monthly", amount: b.amount, createdAt: date(b.createdAt), updatedAt: date(b.updatedAt))
+      budget.rollover = b.rollover ?? false
+      context.insert(budget)
     }
     for f in file.friends ?? [] { context.insert(Friend(id: f.id, name: f.name, upiId: f.upiId, phone: f.phone, createdAt: date(f.createdAt), userId: f.userId)) }
     for s in file.splitEntries ?? [] {

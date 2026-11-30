@@ -40,7 +40,7 @@ struct CleanupView: View {
       }
       Section {
         Button("Delete All Data", role: .destructive) { confirmAll = true }
-      } footer: { Text("Removes every account, transaction, budget, split and loan from this phone. A backup is saved first in Files › Paisa Pulse › backups.") }
+      } footer: { Text("Removes every account, transaction, budget, split and lent or borrowed entry from this phone. A backup is saved first in Files › Paisa Pulse › backups.") }
     }
     .navigationTitle("Clean Up Data")
     .confirmationDialog("Remove \(old) transactions from before \(cutoff?.formatted(date: .abbreviated, time: .omitted) ?? "")?", isPresented: $confirmNow, titleVisibility: .visible) {

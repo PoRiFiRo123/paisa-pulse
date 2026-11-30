@@ -73,6 +73,8 @@ enum class Frequency(val key: String, val noun: String) {
 @Serializable data class Budget(
   val id: String = newId(), val categoryId: String? = null, val period: String? = "monthly", val amount: Long,
   val createdAt: Long = now(), val updatedAt: Long = now(),
+  /** Monthly only, off by default: last month's leftover (or overspend) is added to (or taken from) this month's limit. */
+  val rollover: Boolean = false,
 )
 
 @Serializable data class RecurringRule(

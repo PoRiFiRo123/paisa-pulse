@@ -28,7 +28,7 @@ enum Notifier {
       let left = LoanMath.outstanding(l, loanPayments)
       guard left > 0 else { continue }
       let content = UNMutableNotificationContent()
-      content.title = l.lent ? "\(l.person) is due to pay you back" : "Loan from \(l.person) is due"
+      content.title = l.lent ? "\(l.person) is due to pay you back" : "Time to pay back \(l.person)"
       content.userInfo = ["link": "paisapulse://open/loan?id=\(l.id)"]
       content.body = "\(Money.format(left)) \(l.lent ? "to get back" : "to pay back") today."
       content.sound = .default
@@ -101,7 +101,7 @@ enum Notifier {
       let content = UNMutableNotificationContent()
       content.title = level == 100 ? "\(name) budget used up" : "\(name) budget at 80%"
       content.userInfo = ["link": "paisapulse://open/budgets"]
-      content.body = level == 100 ? "You've spent \(Money.format(p.spent)) of \(Money.format(p.budget.amount)) this \(p.budget.period == "weekly" ? "week" : "month")."
+      content.body = level == 100 ? "You've spent \(Money.format(p.spent)) of \(Money.format(p.limit)) this \(p.budget.period == "weekly" ? "week" : "month")."
         : "\(Money.format(p.left)) left this \(p.budget.period == "weekly" ? "week" : "month")."
       content.sound = .default
       UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: key, content: content, trigger: nil))

@@ -122,7 +122,7 @@ import java.util.Locale
         }
         "people" -> {
           val pm = PeopleMoney.summary(db.splitEntries, db.loans, db.loanPayments)
-          if (!pm.isEmpty) group("Splits and loans") {
+          if (!pm.isEmpty) group("Splits, Lent & Borrowed") {
             @Composable fun row(title: String, icon: String, color: String, owed: Long, owe: Long, owedLabel: String, oweLabel: String, route: Route) {
               PRow(title, leading = { CategoryBadge(icon, color, 30.dp) }, chevron = true, onClick = { Ui.push(route) }) {
                 Column(horizontalAlignment = Alignment.End) {
@@ -135,7 +135,7 @@ import java.util.Locale
             if (splits) row("Splits", "person.2.fill", "#5E5CE6", pm.owedToYou, pm.youOwe, "owed to you", "you owe", Route.Splits)
             if (pm.toGetBack > 0 || pm.toPayBack > 0) {
               if (splits) Divider(64.dp)
-              row("Loans", "arrow.left.arrow.right.circle.fill", "#FF9500", pm.toGetBack, pm.toPayBack, "to get back", "to pay back", Route.Loans)
+              row("Lent & Borrowed", "arrow.left.arrow.right.circle.fill", "#FF9500", pm.toGetBack, pm.toPayBack, "to get back", "to pay back", Route.Loans)
             }
           }
         }
@@ -235,6 +235,11 @@ fun quickAdd(t: TxnTemplate) {
     }
     Spacer(Modifier.height(8.dp))
     ProgressBar(p.ratio, if (p.over) C.expense else if (p.ratio > 0.8) hex("#FF9500") else hex(c?.color ?: "#5E5CE6"))
+    if (p.carried != 0L) {
+      Spacer(Modifier.height(6.dp))
+      Text(if (p.carried > 0) "${Money.format(p.carried, Prefs.hideAmounts)} rolled over from last month" else "${Money.format(-p.carried, Prefs.hideAmounts)} taken off for last month",
+        style = T.caption, color = C.secondary)
+    }
   }
 }
 

@@ -76,7 +76,7 @@ import java.io.File
       Divider(56.dp); PRow("Templates", leading = { Badge("bolt.fill", "#FF9500") }, chevron = true, onClick = { Ui.push(Route.Templates) })
       Divider(56.dp); PRow("Goals", leading = { Badge("target", "#1E9E5A") }, chevron = true, onClick = { Ui.push(Route.Goals) })
       Divider(56.dp); PRow("Splits", leading = { Badge("person.2.fill", "#007AFF") }, chevron = true, onClick = { Ui.push(Route.Splits) })
-      Divider(56.dp); PRow("Loans", leading = { Badge("banknote.fill", "#E5484D") }, chevron = true, onClick = { Ui.push(Route.Loans) })
+      Divider(56.dp); PRow("Lent & Borrowed", leading = { Badge("banknote.fill", "#E5484D") }, chevron = true, onClick = { Ui.push(Route.Loans) })
       Divider(56.dp); PickerRow("Month starts on", (1..28).map { it to ordinal(it) }, Prefs.monthStartDay, leading = { Badge("calendar", "#FF3B30") }) { Prefs.set("monthStartDay", it) }
       Divider(56.dp); PickerRow("Week starts on", listOf(1 to "Sunday", 2 to "Monday"), Prefs.weekStartDay, leading = { Badge("calendar.day.timeline.left", "#FF9500") }) { Prefs.set("weekStartDay", it) }
     }

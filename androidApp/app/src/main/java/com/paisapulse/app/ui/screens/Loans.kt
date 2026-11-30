@@ -30,11 +30,11 @@ import java.time.LocalDate
   val closed = db.loans.filter { it.closedAt != null }.sortedByDescending { it.startedAt }
   val lent = open.filter { it.lent }.sumOf { LoanMath.outstanding(it, db.loanPayments) }
   val borrowed = open.filter { !it.lent }.sumOf { LoanMath.outstanding(it, db.loanPayments) }
-  PScreen("Loans", back = true, actions = { GlassIcon("plus", "Add loan") { Ui.sheet = Sheet.LoanForm(null) } }) {
+  PScreen("Lent & Borrowed", back = true, actions = { GlassIcon("plus", "Lend or borrow") { Ui.sheet = Sheet.LoanForm(null) } }) {
     group(footer = "Still to come back to you, and still to pay back. Separate from split balances.") {
       SummaryCells("You lent" to (lent to C.income), "You borrowed" to (borrowed to C.expense))
     }
-    if (db.loans.isEmpty()) item { EmptyHint("No loans", "banknote.fill", "Lent a friend ₹5,000 or borrowed for a deposit? Keep track of it here with a due date.") }
+    if (db.loans.isEmpty()) item { EmptyHint("Nothing lent or borrowed", "banknote.fill", "Lent a friend ₹5,000 or borrowed for a deposit? Keep track of it here with a due date.") }
     if (open.isNotEmpty()) group("Open") { open.forEachIndexed { i, l -> if (i > 0) Divider(64.dp); LoanRow(l, db.loanPayments) } }
     if (closed.isNotEmpty()) group("Settled") { closed.forEachIndexed { i, l -> if (i > 0) Divider(64.dp); LoanRow(l, db.loanPayments) } }
   }
@@ -125,14 +125,14 @@ import java.time.LocalDate
   }
   if (settling) AlertDialog(onDismissRequest = { settling = false }, containerColor = C.card,
     title = { Text(if (l.lent) "Did ${l.person} pay back the ${Money.format(left)} left?" else "Did you pay back the ${Money.format(left)} left?", style = T.headline, color = C.label) },
-    text = { Text(if (l.accountId != null) "Paid back adds it to ${db.accounts.firstOrNull { it.id == l.accountId }?.name ?: "the account"}. Forgiven closes the loan without moving money." else "Forgiven closes the loan without moving money.", style = T.subhead, color = C.secondary) },
+    text = { Text(if (l.accountId != null) "Paid back adds it to ${db.accounts.firstOrNull { it.id == l.accountId }?.name ?: "the account"}. Forgiven closes it without moving money." else "Forgiven closes it without moving money.", style = T.subhead, color = C.secondary) },
     confirmButton = { TextButton({ settling = false; repay(left, l.accountId, "Settled"); update { it.copy(closedAt = now()) } }) { Text("Paid back", color = C.accent, style = T.headline) } },
     dismissButton = { Row {
       TextButton({ settling = false; repay(left, null, "Forgiven"); update { it.copy(closedAt = now()) } }) { Text("Forgiven", color = C.accent, style = T.body) }
       TextButton({ settling = false }) { Text("Cancel", color = C.secondary, style = T.body) }
     } })
   if (confirmDelete) AlertDialog(onDismissRequest = { confirmDelete = false }, containerColor = C.card,
-    title = { Text("Delete this loan and its repayments?", style = T.headline, color = C.label) },
+    title = { Text("Delete this and its repayments?", style = T.headline, color = C.label) },
     text = { Text("Their transfers are removed from your accounts too.", style = T.subhead, color = C.secondary) },
     confirmButton = { TextButton({
       Store.update { d -> LoanMoney.delete(d, id) }
@@ -157,7 +157,7 @@ import java.time.LocalDate
   var account by remember { mutableStateOf(if (e != null) e.accountId ?: "" else choices.firstOrNull { it.kind == AccountType.Bank }?.id ?: choices.firstOrNull()?.id ?: "") }
   val valid = person.isNotBlank() && Money.parse(amount) != null
   PSheet({ Ui.sheet = null }) {
-    SheetHeader(if (e == null) "New Loan" else "Edit Loan", canSave = valid, onCancel = { Ui.sheet = null }) {
+    SheetHeader(if (e == null) "Lend or Borrow" else "Edit", canSave = valid, onCancel = { Ui.sheet = null }) {
       val paise = Money.parse(amount) ?: return@SheetHeader
       val name = person.trim()
       val friendId = db.friends.firstOrNull { it.name.equals(name, true) }?.id
@@ -221,7 +221,7 @@ import java.time.LocalDate
       Divider(); PRow("Transactions", value = "$old")
       Divider(); PRow("Clean Up Now", titleColor = if (old > 0) C.accent else C.tertiary, onClick = { if (old > 0) confirmNow = true })
     }
-    group(footer = "Removes every account, transaction, budget, split and loan from this phone. A backup is saved first.") {
+    group(footer = "Removes every account, transaction, budget, split and lent or borrowed entry from this phone. A backup is saved first.") {
       PRow("Delete All Data", titleColor = C.expense, onClick = { confirmAll = 1 })
     }
   }

@@ -22,7 +22,7 @@ struct LoansView: View {
         .frame(height: 52)
       } footer: { Text("Still to come back to you, and still to pay back. Separate from split balances.") }
       if loans.isEmpty {
-        EmptyHint(title: "No loans", icon: "banknote", message: "Lent a friend ₹5,000 or borrowed for a deposit? Keep track of it here with a due date.")
+        EmptyHint(title: "Nothing lent or borrowed", icon: "banknote", message: "Lent a friend ₹5,000 or borrowed for a deposit? Keep track of it here with a due date.")
       }
       if !open.isEmpty {
         Section("Open") { ForEach(open) { l in NavigationLink(value: NavRoute.loan(l.id)) { LoanRow(loan: l, payments: payments, hidden: hidden) } } }
@@ -31,8 +31,8 @@ struct LoansView: View {
         Section("Settled") { ForEach(closed) { l in NavigationLink(value: NavRoute.loan(l.id)) { LoanRow(loan: l, payments: payments, hidden: hidden) } } }
       }
     }
-    .navigationTitle("Loans")
-    .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel("Add loan") } }
+    .navigationTitle("Lent & Borrowed")
+    .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel("Lend or borrow") } }
     .sheet(isPresented: $adding) { NavigationStack { LoanFormView(loan: nil) } }
   }
 }
@@ -150,10 +150,10 @@ struct LoanDetailView: View {
       Button("Paid back") { repay(left, account: loan.accountId, left: left, note: "Settled") }
       Button("Forgiven") { repay(left, account: nil, left: left, note: "Forgiven") }
     } message: {
-      Text(loan.accountId != nil ? "Paid back adds it to \(accounts.first { $0.id == loan.accountId }?.name ?? "the account"). Forgiven closes the loan without moving money."
-           : "Forgiven closes the loan without moving money.")
+      Text(loan.accountId != nil ? "Paid back adds it to \(accounts.first { $0.id == loan.accountId }?.name ?? "the account"). Forgiven closes it without moving money."
+           : "Forgiven closes it without moving money.")
     }
-    .confirmationDialog("Delete this loan and its repayments? Their transfers are removed from your accounts too.", isPresented: $confirmDelete, titleVisibility: .visible) {
+    .confirmationDialog("Delete this and its repayments? Their transfers are removed from your accounts too.", isPresented: $confirmDelete, titleVisibility: .visible) {
       Button("Delete", role: .destructive) {
         LoanMoney.removeTxn(loan.txnId, context: context)
         payments.forEach { LoanMoney.removeTxn($0.txnId, context: context); context.delete($0) }
@@ -222,7 +222,7 @@ struct LoanFormView: View {
       }
       Section { TextField("Note (optional)", text: $note, axis: .vertical) }
     }
-    .navigationTitle(loan == nil ? "New Loan" : "Edit Loan")
+    .navigationTitle(loan == nil ? "Lend or Borrow" : "Edit")
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
       ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
