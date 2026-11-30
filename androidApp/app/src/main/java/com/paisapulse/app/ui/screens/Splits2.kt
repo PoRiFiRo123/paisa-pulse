@@ -281,7 +281,8 @@ fun shareBitmap(ctx: Context, bmp: Bitmap, title: String, name: String = "upi-qr
   var upi by remember { mutableStateOf(Prefs.myUpiId) }
   var me by remember { mutableStateOf(Prefs.myName) }
   DisposableEffect(Unit) { onDispose { Prefs.set("myUpiId", upi.trim()); Prefs.set("myName", me.trim()) } }
-  PScreen("Splits", back = true, actions = { GlassIcon("person.badge.plus", "Add people") { adding = true } }) {
+  PScreen("Splits", back = true, actions = { GlassIcon("person.badge.plus", "Add people") { adding = true } },
+    onRefresh = if (com.paisapulse.app.cloud.Cloud.signedIn) ({ runCatching { com.paisapulse.app.cloud.Cloud.syncNow() } }) else null) {
     group(footer = "Split an expense from Quick Add › Split. Your share is what counts in your spending.") {
       SummaryCells("You're owed" to (b.values.filter { it > 0 }.sum() to C.income), "You owe" to (-b.values.filter { it < 0 }.sum() to C.expense))
     }

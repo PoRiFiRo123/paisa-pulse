@@ -120,6 +120,25 @@ import java.util.Locale
             goals.take(3).forEachIndexed { i, g -> if (i > 0) Divider(64.dp); GoalRow(g) }
           }
         }
+        "people" -> {
+          val pm = PeopleMoney.summary(db.splitEntries, db.loans, db.loanPayments)
+          if (!pm.isEmpty) group("Splits and loans") {
+            @Composable fun row(title: String, icon: String, color: String, owed: Long, owe: Long, owedLabel: String, oweLabel: String, route: Route) {
+              PRow(title, leading = { CategoryBadge(icon, color, 30.dp) }, chevron = true, onClick = { Ui.push(route) }) {
+                Column(horizontalAlignment = Alignment.End) {
+                  if (owed > 0) Text("${Money.format(owed, Prefs.hideAmounts)} $owedLabel", style = T.subhead.copy(fontWeight = FontWeight.SemiBold), color = C.income)
+                  if (owe > 0) Text("${Money.format(owe, Prefs.hideAmounts)} $oweLabel", style = T.subhead.copy(fontWeight = FontWeight.SemiBold), color = C.expense)
+                }
+              }
+            }
+            val splits = pm.owedToYou > 0 || pm.youOwe > 0
+            if (splits) row("Splits", "person.2.fill", "#5E5CE6", pm.owedToYou, pm.youOwe, "owed to you", "you owe", Route.Splits)
+            if (pm.toGetBack > 0 || pm.toPayBack > 0) {
+              if (splits) Divider(64.dp)
+              row("Loans", "arrow.left.arrow.right.circle.fill", "#FF9500", pm.toGetBack, pm.toPayBack, "to get back", "to pay back", Route.Loans)
+            }
+          }
+        }
         "upcoming" -> {
           val upcoming = db.recurringRules.filter { it.pausedAt == null && it.nextAt < now() + 7 * 86_400_000L }.sortedBy { it.nextAt }.take(3)
           if (upcoming.isNotEmpty()) group("Next 7 days") {

@@ -143,7 +143,6 @@ struct TagDetailView: View {
       }
     }
     .navigationTitle("#\(tag)")
-    .navigationDestination(for: Txn.self) { TransactionDetailView(txn: $0) }
   }
 }
 

@@ -418,6 +418,7 @@ struct SplitsView: View {
       }
     }
     .navigationTitle("Splits")
+    .refreshable { if Cloud.shared.signedIn { await Cloud.shared.syncNow() } }
     .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { addingPeople = true } label: { Image(systemName: "person.badge.plus") }.accessibilityLabel("Add people") } }
     .sheet(isPresented: $addingPeople) { NavigationStack { AddPeopleSheet(title: "Add People") { _, _ in } } }
     .sheet(isPresented: $addingGroup) { NavigationStack { GroupFormView(group: nil) } }

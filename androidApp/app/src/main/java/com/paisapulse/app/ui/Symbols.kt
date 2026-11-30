@@ -32,7 +32,7 @@ object Sym {
     "tag.fill" to Icons.Rounded.Sell, "star.fill" to Icons.Rounded.Star, "questionmark" to Icons.Rounded.QuestionMark,
     "arrow.left.arrow.right" to Icons.Rounded.SwapHoriz, "arrow.down.left" to Icons.Rounded.SouthWest, "arrow.up.right" to Icons.Rounded.NorthEast,
     "car" to Icons.Rounded.DirectionsCar, "shield.fill" to Icons.Rounded.Shield, "camera.fill" to Icons.Rounded.PhotoCamera,
-    "target" to Icons.Rounded.TrackChanges, "person.2.fill" to Icons.Rounded.Group, "person.badge.plus" to Icons.Rounded.PersonAdd,
+    "target" to Icons.Rounded.TrackChanges, "person.2.fill" to Icons.Rounded.Group, "arrow.left.arrow.right.circle.fill" to Icons.Rounded.SwapHorizontalCircle, "person.badge.plus" to Icons.Rounded.PersonAdd,
     "calendar" to Icons.Rounded.CalendarMonth, "chart.bar.xaxis" to Icons.Rounded.BarChart, "gearshape.fill" to Icons.Rounded.Settings,
     "list.bullet.rectangle.fill" to Icons.AutoMirrored.Rounded.ReceiptLong, "magnifyingglass" to Icons.Rounded.Search,
     "plus" to Icons.Rounded.Add, "xmark" to Icons.Rounded.Close, "checkmark" to Icons.Rounded.Check, "trash" to Icons.Rounded.Delete,

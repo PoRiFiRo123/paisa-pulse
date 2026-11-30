@@ -357,7 +357,7 @@ struct AccountDetailView: View {
       Section("Transactions") {
         if mine.isEmpty { Text("No transactions yet").foregroundStyle(.secondary) }
         ForEach(mine.prefix(100)) { t in
-          NavigationLink { TransactionDetailView(txn: t) } label: { TxnRow(txn: t, lookups: lookups) }.txnActions(t)
+          NavigationLink(value: t) { TxnRow(txn: t, lookups: lookups) }.txnActions(t)
         }
       }
     }

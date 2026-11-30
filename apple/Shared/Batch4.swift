@@ -140,7 +140,7 @@ enum HomeSections {
     ("forecast", "Month-end forecast", "chart.line.uptrend.xyaxis"), ("cards", "Card bills", "creditcard.fill"),
     ("categories", "Where it went", "chart.pie.fill"), ("budgets", "Budgets", "gauge.with.dots.needle.67percent"),
     ("goals", "Goals", "target"), ("upcoming", "Next 7 days", "calendar"), ("recap", "Monthly recap", "sparkles"),
-    ("recent", "Recent", "clock.fill"),
+    ("people", "Splits and loans", "person.2.fill"), ("recent", "Recent", "clock.fill"),
   ]
 
   /// Saved order first (unknown keys dropped), then any section added since.

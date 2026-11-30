@@ -352,7 +352,7 @@ struct PeopleView: View {
         .background(Color.accentColor, in: .capsule) }
     }
     if linking == nil, onPick == nil, p.connected, let local {
-      NavigationLink { FriendDetailView(friend: local) } label: { label }
+      NavigationLink(value: NavRoute.friend(local.id)) { label }
     } else {
       Button { choose(p) } label: { label }.foregroundStyle(.primary)
     }
@@ -522,7 +522,7 @@ struct FriendAccountSection: View {
           icon: { Image(systemName: "checkmark.seal.fill") }
         Button("Unlink", role: .destructive) { friend.userId = nil }
       } else {
-        NavigationLink { if cloud.signedIn { PeopleView(linking: friend) } else { AccountView() } } label: {
+        NavigationLink(value: NavRoute.linkFriend(friend.id)) {
           Label("Link to Their Paisa Pulse Account", systemImage: "link")
         }
       }

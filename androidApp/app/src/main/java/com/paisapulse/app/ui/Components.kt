@@ -1,5 +1,6 @@
 package com.paisapulse.app.ui
 
+import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -89,7 +90,8 @@ fun TxnType.color(p: Palette) = when (this) { TxnType.Expense -> p.expense; TxnT
   Text(Money.format(amount, Prefs.hideAmounts), style = style, color = type.color(C), maxLines = 1)
 }
 
-/** Screen with an iOS large title that collapses into the glass top bar on scroll. */
+/** Screen with an iOS large title that collapses into the glass top bar on scroll. [onRefresh]: pull down to run it (like iOS .refreshable). */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun PScreen(
   title: String,
@@ -98,14 +100,31 @@ fun PScreen(
   actions: @Composable RowScope.() -> Unit = {},
   leading: (@Composable () -> Unit)? = null,
   bottomInset: Dp = 110.dp,
+  onRefresh: (suspend () -> Unit)? = null,
   content: LazyListScope.() -> Unit,
 ) {
   val list = rememberLazyListState()
+  val scope = rememberCoroutineScope()
+  var refreshing by remember { mutableStateOf(false) }
   val collapsed by remember { derivedStateOf { !large || list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 60 } }
   Box(Modifier.fillMaxSize().background(C.background)) {
-    LazyColumn(state = list, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 100.dp, bottom = bottomInset + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())) {
-      if (large) item { Text(title, style = T.largeTitle, color = C.label, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp)) }
-      content()
+    val body = @Composable {
+      LazyColumn(state = list, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 100.dp, bottom = bottomInset + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())) {
+        if (large) item { Text(title, style = T.largeTitle, color = C.label, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp)) }
+        content()
+      }
+    }
+    if (onRefresh == null) body()
+    else {
+      val pull = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
+      androidx.compose.material3.pulltorefresh.PullToRefreshBox(refreshing, onRefresh = {
+        refreshing = true
+        scope.launch { try { onRefresh() } finally { refreshing = false } }
+      }, modifier = Modifier.fillMaxSize(), state = pull, indicator = {
+        // Below the glass top bar, which is drawn over the list.
+        androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.Indicator(state = pull, isRefreshing = refreshing,
+          modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 56.dp))
+      }) { body() }
     }
     Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 6.dp).height(48.dp),
       verticalAlignment = Alignment.CenterVertically) {

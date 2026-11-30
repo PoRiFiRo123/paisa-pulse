@@ -17,6 +17,9 @@ struct HomeView: View {
   @Query(sort: \Trip.startAt) private var trips: [Trip]
   @Query private var tripItems: [TripItem]
   @Query private var tripWallets: [TripWallet]
+  @Query private var splitEntries: [SplitEntry]
+  @Query private var loans: [Loan]
+  @Query private var loanPayments: [LoanPayment]
   @AppStorage(PrefKey.monthStartDay, store: AppGroup.defaults) private var monthStartDay = 1
   @AppStorage(PrefKey.weekStartDay, store: AppGroup.defaults) private var weekStartDay = 2
   @AppStorage(PrefKey.hideAmounts, store: AppGroup.defaults) private var hidden = false
@@ -54,7 +57,6 @@ struct HomeView: View {
       .listRowBackground(Color.clear)
     }
     .navigationTitle(month.start.formatted(.dateTime.month(.wide)))
-    .navigationDestination(for: Txn.self) { TransactionDetailView(txn: $0) }
     .toolbar {
       ToolbarItem(placement: .topBarLeading) {
         NavigationLink(value: NavRoute.calendar) { Image(systemName: "calendar") }
@@ -217,6 +219,22 @@ struct HomeView: View {
           }
         }
       }
+    case "people":
+      let pm = PeopleMoney.summary(entries: splitEntries, loans: loans, payments: loanPayments)
+      if !pm.isEmpty {
+        Section("Splits and loans") {
+          if pm.owedToYou > 0 || pm.youOwe > 0 {
+            NavigationLink(value: NavRoute.splits) {
+              peopleRow("Splits", "person.2.fill", "#5E5CE6", owed: pm.owedToYou, owe: pm.youOwe, owedLabel: "owed to you", oweLabel: "you owe")
+            }
+          }
+          if pm.toGetBack > 0 || pm.toPayBack > 0 {
+            NavigationLink(value: NavRoute.loans) {
+              peopleRow("Loans", "arrow.left.arrow.right.circle.fill", "#FF9500", owed: pm.toGetBack, owe: pm.toPayBack, owedLabel: "to get back", oweLabel: "to pay back")
+            }
+          }
+        }
+      }
     case "recent":
       Section {
         if txns.isEmpty {
@@ -240,6 +258,18 @@ struct HomeView: View {
 
   private func quickAdd(_ t: TxnTemplate) { TemplateAdd.run(t, context: context, router: router) }
 
+
+  private func peopleRow(_ title: String, _ icon: String, _ color: String, owed: Int, owe: Int, owedLabel: String, oweLabel: String) -> some View {
+    HStack(spacing: 12) {
+      CategoryBadge(icon: icon, color: color, size: 30)
+      Text(title)
+      Spacer()
+      VStack(alignment: .trailing, spacing: 1) {
+        if owed > 0 { Text("\(Money.format(owed, hidden: hidden)) \(owedLabel)").font(.subheadline.weight(.semibold)).foregroundStyle(Color.income) }
+        if owe > 0 { Text("\(Money.format(owe, hidden: hidden)) \(oweLabel)").font(.subheadline.weight(.semibold)).foregroundStyle(Color.expense) }
+      }
+    }
+  }
 }
 
 /// The + in the toolbar: tap for an expense, long-press for income or a transfer.

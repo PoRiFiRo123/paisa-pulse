@@ -29,6 +29,8 @@ struct TransactionDetailView: View {
   @Query private var trips: [Trip]
   @Query private var tripItems: [TripItem]
   @Query private var cards: [PaymentCard]
+  @Query private var loans: [Loan]
+  @Query private var loanPayments: [LoanPayment]
   @State private var editingRate = false
   @State private var rateText = ""
   @State private var repeatSheet = false
@@ -37,8 +39,17 @@ struct TransactionDetailView: View {
   @State private var savingTemplate = false
   @State private var templateName = ""
 
+  /// The loan this transfer was made for (LoanMoney); edited from the loan, not here.
+  private var loan: Loan? {
+    guard txn.source == "loan" else { return nil }
+    if let l = loans.first(where: { $0.txnId == txn.id }) { return l }
+    let lid = loanPayments.first { $0.txnId == txn.id }?.loanId
+    return loans.first { $0.id == lid }
+  }
+
   var body: some View {
     let lookups = Lookups(accounts: accounts, categories: categories)
+    let loan = loan
     let badge = lookups.badge(txn)
     let mySplits = splitEntries.filter { $0.txnId == txn.id }
     List {
@@ -73,6 +84,11 @@ struct TransactionDetailView: View {
             LabeledContent("Trip") {
               Text([trip.name, txn.tripItemId.flatMap { id in tripItems.first { $0.id == id }?.label }].compactMap { $0 }.joined(separator: " · "))
             }
+          }
+        }
+        if let loan {
+          NavigationLink(value: NavRoute.loan(loan.id)) {
+            LabeledContent("Loan", value: loan.lent ? "Lent to \(loan.person)" : "Borrowed from \(loan.person)")
           }
         }
         if let note = txn.note, !note.isEmpty { LabeledContent("Note", value: note) }
@@ -135,6 +151,11 @@ struct TransactionDetailView: View {
         }
       }
 
+      if loan != nil {
+        Section {
+          Text("This was recorded by a loan. Change or delete it from the loan so the two stay in step.").font(.footnote).foregroundStyle(.secondary)
+        }
+      } else {
       Section {
         Button { router.add = AddRequest(type: txn.type, editing: txn) } label: { Label("Edit", systemImage: "pencil") }
         Button { templateName = txn.payee ?? ""; savingTemplate = true } label: { Label("Save as Template", systemImage: "bolt") }
@@ -147,12 +168,13 @@ struct TransactionDetailView: View {
           dismiss()
         } label: { Label("Delete", systemImage: "trash") }
       }
+      }
     }
     .navigationTitle("")
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
       ToolbarItem(placement: .topBarTrailing) {
-        Button("Edit") { router.add = AddRequest(type: txn.type, editing: txn) }
+        if loan == nil { Button("Edit") { router.add = AddRequest(type: txn.type, editing: txn) } }
       }
     }
     .sheet(isPresented: $repeatSheet) {

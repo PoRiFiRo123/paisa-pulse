@@ -360,7 +360,7 @@ private fun CoroutineScopeRun(scope: kotlinx.coroutines.CoroutineScope, busy: Mu
   val settles = s.pendingSettlements(me)
   LaunchedEffect(Unit) { while (true) { runCatching { Cloud.syncNow(); Cloud.markRead() }; delay(20_000) } }
   fun who(id: String?) = s.person(id)?.label ?: "Someone"
-  PScreen("Inbox", back = true) {
+  PScreen("Inbox", back = true, onRefresh = { runCatching { Cloud.syncNow() } }) {
     if (shares.isNotEmpty()) group("To accept", footer = "Accepted shares go into your balance with that person.") {
       shares.forEachIndexed { i, e ->
         if (i > 0) Divider()
