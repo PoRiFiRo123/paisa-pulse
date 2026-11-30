@@ -4,6 +4,8 @@ Newest first. Every push to `main` becomes a GitHub Release `build-<number>` wit
 `PaisaPulse.apk` (Android) and `PaisaPulse.ipa` (iPhone, free Apple ID). See [docs/INSTALL.md](docs/INSTALL.md).
 
 ## [Unreleased]
+- Loans are now called "Lent & Borrowed" everywhere (both apps and the website).
+- Budgets: optional monthly roll-over (off by default): last month's leftover is added to this month's limit, or an overspend is taken off.
 - Home: new "Splits and loans" section shows what people owe you and what you owe, with a tap through to Splits or Loans (can be moved or hidden in Home Screen settings).
 - iPhone: transactions opened from an account, a plan, People or archived plans no longer risk freezing or opening twice (one transaction route per tab).
 - A transfer made by a loan links to its loan and is changed from there, so the loan and the account can't drift apart.

@@ -139,8 +139,9 @@ enum LoanMoney {
   @MainActor private static func ensureAccount(_ context: ModelContext) {
     let id = accountId
     let found = (try? context.fetch(FetchDescriptor<Account>(predicate: #Predicate { $0.id == id }))) ?? []
+    if let a = found.first, a.name != "Lent & Borrowed" { a.name = "Lent & Borrowed" } // was "Loans"
     if found.isEmpty {
-      context.insert(Account(id: id, name: "Loans", type: .cash, color: "#E5484D", icon: "banknote.fill", excludeFromTotals: true, archivedAt: .now))
+      context.insert(Account(id: id, name: "Lent & Borrowed", type: .cash, color: "#E5484D", icon: "banknote.fill", excludeFromTotals: true, archivedAt: .now))
     }
   }
 

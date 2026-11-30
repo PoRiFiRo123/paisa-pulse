@@ -107,7 +107,7 @@ private struct AccountByID: View {
 private struct LoanByID: View {
   @Query private var found: [Loan]
   init(id: String) { _found = Query(filter: #Predicate<Loan> { $0.id == id }) }
-  var body: some View { if let l = found.first { LoanDetailView(loan: l) } else { Gone(text: "This loan was deleted") } }
+  var body: some View { if let l = found.first { LoanDetailView(loan: l) } else { Gone(text: "This was deleted") } }
 }
 
 private struct GroupByID: View {

@@ -300,7 +300,7 @@ object Search {
         Divider(); PRow("Trip", value = listOfNotNull(trip.name, t.tripItemId?.let { i -> db.tripItems.firstOrNull { it.id == i }?.label }).joinToString(" · "),
           chevron = true, onClick = { Ui.push(Route.TripDetail(trip.id)) })
       }
-      loan?.let { ln -> Divider(); PRow("Loan", value = if (ln.lent) "Lent to ${ln.person}" else "Borrowed from ${ln.person}", chevron = true, onClick = { Ui.push(Route.LoanDetail(ln.id)) }) }
+      loan?.let { ln -> Divider(); PRow("Lent & Borrowed", value = if (ln.lent) "Lent to ${ln.person}" else "Borrowed from ${ln.person}", chevron = true, onClick = { Ui.push(Route.LoanDetail(ln.id)) }) }
       t.note?.takeIf { it.isNotBlank() }?.let { Divider(); PRow("Note", value = it) }
       if (!t.tags.isNullOrEmpty()) { Divider(); PRow("Tags", value = t.tags.joinToString(" ") { "#$it" }, valueColor = C.accent) }
       if (t.source != null && t.source != "manual") { Divider(); PRow("Added by", value = t.source.replaceFirstChar { it.uppercase() }) }
@@ -355,7 +355,7 @@ object Search {
         pickPhoto.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
       })
     }
-    if (loan != null) group { Text("This was recorded by a loan. Change or delete it from the loan so the two stay in step.", style = T.subhead, color = C.secondary, modifier = Modifier.padding(16.dp)) }
+    if (loan != null) group { Text("This was recorded in Lent & Borrowed. Change or delete it there so the two stay in step.", style = T.subhead, color = C.secondary, modifier = Modifier.padding(16.dp)) }
     else group {
       PRow("Edit", titleColor = C.accent, leading = { Icon2("pencil") }, onClick = { Ui.sheet = Sheet.Add(t.kind, editId = t.id) })
       Divider(56.dp); PRow("Save as Template", titleColor = C.accent, leading = { Icon2("bolt.fill") }, onClick = { savingTemplate = true })

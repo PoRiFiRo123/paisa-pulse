@@ -109,18 +109,26 @@ object Periods {
 }
 
 object Budgets {
-  data class Progress(val budget: Budget, val spent: Long) {
-    val ratio get() = if (budget.amount > 0) spent.toDouble() / budget.amount else 0.0
-    val left get() = budget.amount - spent
-    val over get() = spent > budget.amount
+  /** [carried]: rolled over from last month (roll-over budgets only); negative when last month went over. */
+  data class Progress(val budget: Budget, val spent: Long, val carried: Long = 0) {
+    val limit get() = maxOf(0L, budget.amount + carried)
+    val ratio get() = if (limit > 0) spent.toDouble() / limit else if (spent > 0) 1.0 else 0.0
+    val left get() = limit - spent
+    val over get() = spent > limit
   }
+  fun spent(b: Budget, txns: List<Txn>, cats: Map<String, Category>, r: Range): Long =
+    txns.filter { it.deletedAt == null && it.kind == TxnType.Expense && it.occurredAt in r &&
+      (b.categoryId == null || it.categoryId == b.categoryId || Ledger.topLevel(it.categoryId, cats) == b.categoryId) }
+      .sumOf { it.effectiveAmount }
   fun progress(budgets: List<Budget>, txns: List<Txn>, cats: Map<String, Category>, month: Range, week: Range): List<Progress> =
     budgets.map { b ->
       val r = if (b.period == "weekly") week else month
-      val spent = txns.filter { it.deletedAt == null && it.kind == TxnType.Expense && it.occurredAt in r &&
-        (b.categoryId == null || it.categoryId == b.categoryId || Ledger.topLevel(it.categoryId, cats) == b.categoryId) }
-        .sumOf { it.effectiveAmount }
-      Progress(b, spent)
+      // Roll-over: one month back only, and only if the budget already existed then.
+      val carried = if (b.rollover && b.period != "weekly" && b.createdAt < month.start) {
+        val prevStart = Instant.ofEpochMilli(month.start).atZone(zone).minusMonths(1).toInstant().toEpochMilli()
+        b.amount - spent(b, txns, cats, Range(prevStart, month.start))
+      } else 0L
+      Progress(b, spent(b, txns, cats, r), carried)
     }.sortedWith(compareBy({ if (it.budget.categoryId == null) 0 else 1 }, { if (it.budget.period == "weekly") 1 else 0 }))
 }
 

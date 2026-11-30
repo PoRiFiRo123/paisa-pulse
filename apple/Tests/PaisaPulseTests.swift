@@ -186,3 +186,25 @@ final class LoanMoneyTests: XCTestCase {
     withExtendedLifetime(container) {}
   }
 }
+
+/// Monthly roll-over (same cases as Android Stage3Test.budgetRollover).
+final class BudgetRolloverTests: XCTestCase {
+  func testRollover() {
+    let cal = Calendar.current
+    func d(_ y: Int, _ m: Int, _ day: Int) -> Date { cal.date(from: DateComponents(year: y, month: m, day: day))! }
+    let month = DateInterval(start: d(2026, 11, 1), end: d(2026, 12, 1))
+    let week = DateInterval(start: d(2026, 11, 23), end: d(2026, 11, 30))
+    func spend(_ at: Date, _ amt: Int) -> Txn { Txn(type: .expense, amount: amt, accountId: "a", occurredAt: at) }
+    let txns = [spend(d(2026, 10, 10), 7_000_00), spend(d(2026, 11, 5), 4_000_00)]
+    let off = Budget(id: "off", amount: 10_000_00, createdAt: d(2026, 9, 1))
+    let on = Budget(id: "on", amount: 10_000_00, createdAt: d(2026, 9, 1)); on.rollover = true
+    let p = Dictionary(uniqueKeysWithValues: Budgets.progress([off, on], txns: txns, categories: [:], month: month, week: week).map { ($0.budget.id, $0) })
+    XCTAssertEqual(p["off"]?.left, 6_000_00)
+    XCTAssertEqual(p["on"]?.carried, 3_000_00)
+    XCTAssertEqual(p["on"]?.left, 9_000_00)
+    let over = Budgets.progress([on], txns: txns + [spend(d(2026, 10, 20), 5_000_00)], categories: [:], month: month, week: week)
+    XCTAssertEqual(over.first?.carried, -2_000_00)
+    let fresh = Budget(id: "new", amount: 10_000_00, createdAt: d(2026, 11, 2)); fresh.rollover = true
+    XCTAssertEqual(Budgets.progress([fresh], txns: txns, categories: [:], month: month, week: week).first?.carried, 0)
+  }
+}

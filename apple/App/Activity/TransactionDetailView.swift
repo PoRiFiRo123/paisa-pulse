@@ -88,7 +88,7 @@ struct TransactionDetailView: View {
         }
         if let loan {
           NavigationLink(value: NavRoute.loan(loan.id)) {
-            LabeledContent("Loan", value: loan.lent ? "Lent to \(loan.person)" : "Borrowed from \(loan.person)")
+            LabeledContent("Lent & Borrowed", value: loan.lent ? "Lent to \(loan.person)" : "Borrowed from \(loan.person)")
           }
         }
         if let note = txn.note, !note.isEmpty { LabeledContent("Note", value: note) }
@@ -153,7 +153,7 @@ struct TransactionDetailView: View {
 
       if loan != nil {
         Section {
-          Text("This was recorded by a loan. Change or delete it from the loan so the two stay in step.").font(.footnote).foregroundStyle(.secondary)
+          Text("This was recorded in Lent & Borrowed. Change or delete it there so the two stay in step.").font(.footnote).foregroundStyle(.secondary)
         }
       } else {
       Section {

@@ -198,6 +198,8 @@ enum Frequency: String, Codable, CaseIterable, Identifiable {
   var amount: Int
   var createdAt: Date
   var updatedAt: Date
+  /// Monthly only, off by default: last month's leftover (or overspend) is added to (or taken from) this month's limit.
+  var rollover: Bool = false
 
   init(id: String = UUID().uuidString.lowercased(), categoryId: String? = nil, period: String = "monthly",
        amount: Int, createdAt: Date = .now, updatedAt: Date = .now) {

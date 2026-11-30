@@ -104,23 +104,36 @@ enum Budgets {
     var id: String { budget.id }
     let budget: Budget
     let spent: Int
-    var ratio: Double { budget.amount > 0 ? Double(spent) / Double(budget.amount) : 0 }
-    var left: Int { budget.amount - spent }
-    var over: Bool { spent > budget.amount }
+    /// Rolled over from last month (roll-over budgets only); negative when last month went over.
+    var carried = 0
+    /// This period's limit: the budget plus anything rolled over.
+    var limit: Int { max(0, budget.amount + carried) }
+    var ratio: Double { limit > 0 ? Double(spent) / Double(limit) : (spent > 0 ? 1 : 0) }
+    var left: Int { limit - spent }
+    var over: Bool { spent > limit }
+  }
+
+  static func spent(_ b: Budget, txns: [Txn], categories: [String: Category], in range: DateInterval) -> Int {
+    txns.reduce(0) { sum, t in
+      guard t.deletedAt == nil, t.type == .expense, range.contains(t.occurredAt) else { return sum }
+      if let cid = b.categoryId {
+        return t.categoryId == cid || Ledger.topLevel(t.categoryId, categories) == cid ? sum + t.effectiveAmount : sum
+      }
+      return sum + t.effectiveAmount
+    }
   }
 
   /// A category budget includes its subcategories.
   static func progress(_ budgets: [Budget], txns: [Txn], categories: [String: Category], month: DateInterval, week: DateInterval) -> [Progress] {
     budgets.map { b in
       let range = b.period == "weekly" ? week : month
-      let spent = txns.reduce(0) { sum, t in
-        guard t.deletedAt == nil, t.type == .expense, range.contains(t.occurredAt) else { return sum }
-        if let cid = b.categoryId {
-          return t.categoryId == cid || Ledger.topLevel(t.categoryId, categories) == cid ? sum + t.effectiveAmount : sum
-        }
-        return sum + t.effectiveAmount
+      var p = Progress(budget: b, spent: spent(b, txns: txns, categories: categories, in: range))
+      // Roll-over: one month back only, and only if the budget already existed then.
+      if b.rollover, b.period != "weekly", b.createdAt < month.start,
+         let prevStart = Calendar.current.date(byAdding: .month, value: -1, to: month.start) {
+        p.carried = b.amount - spent(b, txns: txns, categories: categories, in: DateInterval(start: prevStart, end: month.start))
       }
-      return Progress(budget: b, spent: spent)
+      return p
     }
     .sorted { ($0.budget.categoryId == nil ? 0 : 1, $0.budget.period == "weekly" ? 1 : 0) < ($1.budget.categoryId == nil ? 0 : 1, $1.budget.period == "weekly" ? 1 : 0) }
   }

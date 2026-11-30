@@ -92,4 +92,23 @@ class Stage3Test {
     assertEquals(PeopleMoney.Summary(500, 200, 600, 300), s)
     assertEquals(true, PeopleMoney.summary(emptyList(), emptyList(), emptyList()).isEmpty)
   }
+
+  @Test fun budgetRollover() {
+    val z = java.time.ZoneId.systemDefault()
+    fun ms(y: Int, m: Int, d: Int) = java.time.LocalDate.of(y, m, d).atStartOfDay(z).toInstant().toEpochMilli()
+    val month = Range(ms(2026, 11, 1), ms(2026, 12, 1)); val week = Range(ms(2026, 11, 23), ms(2026, 11, 30))
+    val old = ms(2026, 9, 1)
+    fun spend(day: Long, amt: Long) = com.paisapulse.app.data.Txn(type = "expense", amount = amt, accountId = "a", occurredAt = day)
+    val txns = listOf(spend(ms(2026, 10, 10), 7_000_00), spend(ms(2026, 11, 5), 4_000_00))
+    val off = com.paisapulse.app.data.Budget(id = "off", amount = 10_000_00, createdAt = old)
+    val on = off.copy(id = "on", rollover = true)
+    val p = Budgets.progress(listOf(off, on), txns, emptyMap(), month, week).associateBy { it.budget.id }
+    assertEquals(6_000_00L, p.getValue("off").left)
+    assertEquals(3_000_00L, p.getValue("on").carried)          // 10k − 7k spent last month
+    assertEquals(9_000_00L, p.getValue("on").left)
+    // Overspent last month: taken off; a budget created this month carries nothing.
+    val over = Budgets.progress(listOf(on), txns + spend(ms(2026, 10, 20), 5_000_00), emptyMap(), month, week).single()
+    assertEquals(-2_000_00L, over.carried)
+    assertEquals(0L, Budgets.progress(listOf(on.copy(createdAt = ms(2026, 11, 2))), txns, emptyMap(), month, week).single().carried)
+  }
 }

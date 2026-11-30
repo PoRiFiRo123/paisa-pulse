@@ -100,7 +100,7 @@ object Services {
       val left = LoanMath.outstanding(l, d.loanPayments)
       val due = Instant.ofEpochMilli(l.dueAt!!).atZone(zone).toLocalDate()
       if (left > 0 && due == today && java.time.LocalTime.now().hour >= 9) once("loan-${l.id}-$due") {
-        notify(l.id.hashCode(), if (l.lent) "${l.person} is due to pay you back" else "Loan from ${l.person} is due",
+        notify(l.id.hashCode(), if (l.lent) "${l.person} is due to pay you back" else "Time to pay back ${l.person}",
           "${Money.format(left)} ${if (l.lent) "to get back" else "to pay back"} today.", "paisapulse://open/loan?id=${l.id}")
       }
     }
@@ -123,7 +123,7 @@ object Services {
       val per = if (p.budget.period == "weekly") "week" else "month"
       once("budget-${p.budget.id}-$start-$level") {
         notify(p.budget.id.hashCode() + level, if (level == 100) "$name budget used up" else "$name budget at 80%",
-          if (level == 100) "You've spent ${Money.format(p.spent)} of ${Money.format(p.budget.amount)} this $per." else "${Money.format(p.left)} left this $per.", "paisapulse://open/budgets")
+          if (level == 100) "You've spent ${Money.format(p.spent)} of ${Money.format(p.limit)} this $per." else "${Money.format(p.left)} left this $per.", "paisapulse://open/budgets")
       }
     }
   }

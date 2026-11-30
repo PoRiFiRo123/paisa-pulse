@@ -61,7 +61,7 @@ struct SettingsView: View {
         NavigationLink { TemplatesView() } label: { row("Templates", "bolt.fill", "#FFB800") }
         NavigationLink { GoalsView() } label: { row("Goals", "target", "#1E9E5A") }
         NavigationLink(value: NavRoute.splits) { row("Splits", "person.2.fill", "#007AFF") }
-        NavigationLink(value: NavRoute.loans) { row("Loans", "banknote.fill", "#E5484D") }
+        NavigationLink(value: NavRoute.loans) { row("Lent & Borrowed", "banknote.fill", "#E5484D") }
         Picker(selection: $monthStartDay) { ForEach(1...28, id: \.self) { Text(ordinal($0)).tag($0) } } label: {
           row("Month starts on", "calendar", "#FF3B30")
         }

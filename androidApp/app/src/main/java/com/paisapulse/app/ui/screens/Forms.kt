@@ -132,15 +132,19 @@ val categoryIcons = listOf("fork.knife", "cart.fill", "car.fill", "fuelpump.fill
   var cat by remember { mutableStateOf(b?.categoryId ?: "") }
   var weekly by remember { mutableStateOf(b?.period == "weekly") }
   var amount by remember { mutableStateOf(rupees(b?.amount)) }
+  var rollover by remember { mutableStateOf(b?.rollover ?: false) }
   FormSheet(if (b == null) "New Budget" else "Edit Budget", Money.parse(amount) != null, onSave = {
     val p = Money.parse(amount) ?: return@FormSheet
-    val nb = (b ?: Budget(amount = p)).copy(categoryId = cat.ifEmpty { null }, period = if (weekly) "weekly" else "monthly", amount = p, updatedAt = now())
+    val nb = (b ?: Budget(amount = p)).copy(categoryId = cat.ifEmpty { null }, period = if (weekly) "weekly" else "monthly", amount = p, rollover = !weekly && rollover, updatedAt = now())
     Store.update { d -> d.copy(budgets = if (b == null) d.budgets + nb else d.budgets.map { if (it.id == nb.id) nb else it }) }
   }) {
     group {
       PickerRow("For", listOf("" to "Everything") + db.categories.filter { it.kind == "expense" && it.parentId == null && it.archivedAt == null }.map { it.id to it.name }, cat) { cat = it }
       Divider(); Box(Modifier.padding(12.dp)) { Segmented(listOf("Month", "Week"), if (weekly) 1 else 0) { weekly = it == 1 } }
       Divider(); FieldRow(amount, { amount = it }, "Limit, e.g. 20000", number = true)
+    }
+    if (!weekly) group(footer = "What's left at the end of a month is added to the next month's limit. Going over takes it off the next month instead.") {
+      ToggleRow("Roll Over", rollover) { rollover = it }
     }
     if (b != null) group { PRow("Delete Budget", titleColor = C.expense, onClick = { Store.update { d -> d.copy(budgets = d.budgets.filterNot { it.id == b.id }) }; Ui.sheet = null }) }
   }
