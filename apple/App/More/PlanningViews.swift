@@ -102,7 +102,7 @@ struct PlanningView: View {
         }
         let archived = trips.filter { $0.archivedAt != nil }
         if !archived.isEmpty {
-          NavigationLink { ArchivedTripsView() } label: {
+          NavigationLink(value: NavRoute.archivedTrips) {
             Label("Archived (\(archived.count))", systemImage: "archivebox").font(.subheadline).frame(maxWidth: .infinity)
           }
         }
@@ -509,7 +509,7 @@ struct TripDetailView: View {
           Text("No expenses yet. While the trip is on, new expenses link to it on their own.").font(.subheadline).foregroundStyle(.secondary)
         }
         ForEach(mine.prefix(100)) { t in
-          NavigationLink { TransactionDetailView(txn: t) } label: { TxnRow(txn: t, lookups: lookups) }.txnActions(t)
+          NavigationLink(value: t) { TxnRow(txn: t, lookups: lookups) }.txnActions(t)
         }
       } header: { Text("Expenses (\(mine.count))") }
 

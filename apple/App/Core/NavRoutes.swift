@@ -20,6 +20,9 @@ enum NavRoute: Hashable {
   case budgets
   case inbox
   case calendar
+  case archivedTrips
+  /// Link a friend to their Paisa Pulse account (or sign in first).
+  case linkFriend(String)
   /// Monthly Recap, `offset` months from this one (-1 = last month).
   case recap(Int)
   case txn(String)
@@ -35,6 +38,8 @@ enum NavRoute: Hashable {
 extension View {
   func navDestinations() -> some View {
     navigationDestination(for: NavRoute.self) { NavRouteView(route: $0) }
+      // Registered once per stack here: a second registration for the same type on a pushed screen confuses the stack.
+      .navigationDestination(for: Txn.self) { TransactionDetailView(txn: $0) }
   }
 }
 
@@ -50,6 +55,8 @@ struct NavRouteView: View {
     case .budgets: BudgetsView()
     case .inbox: InboxView()
     case .calendar: CalendarView()
+    case .archivedTrips: ArchivedTripsView()
+    case .linkFriend(let id): LinkFriendByID(id: id)
     case .recap(let o): RecapView(offset: o)
     case .txn(let id): TxnByID(id: id)
     case .insights(let k): InsightsView(kind: PeriodKind(rawValue: k) ?? .month)
@@ -67,6 +74,15 @@ private struct Gone: View {
   let text: String
   var body: some View {
     ContentUnavailableView(text, systemImage: "tray", description: Text("Go back to see the rest."))
+  }
+}
+
+private struct LinkFriendByID: View {
+  @Query private var found: [Friend]
+  init(id: String) { _found = Query(filter: #Predicate<Friend> { $0.id == id }) }
+  var body: some View {
+    if let f = found.first { if Cloud.shared.signedIn { PeopleView(linking: f) } else { AccountView() } }
+    else { Gone(text: "This person was removed") }
   }
 }
 

@@ -4,6 +4,9 @@ Newest first. Every push to `main` becomes a GitHub Release `build-<number>` wit
 `PaisaPulse.apk` (Android) and `PaisaPulse.ipa` (iPhone, free Apple ID). See [docs/INSTALL.md](docs/INSTALL.md).
 
 ## [Unreleased]
+- iPhone: transactions opened from an account, a plan, People or archived plans no longer risk freezing or opening twice (one transaction route per tab).
+- A transfer made by a loan links to its loan and is changed from there, so the loan and the account can't drift apart.
+- Pull down on Splits (and Inbox on Android) to sync now.
 - iPhone: Monthly Recap from Insights no longer freezes the app.
 - Loans move money: pick the account when you lend or borrow; repayments go back into an account. Shown in Activity and balances as transfers, not spending. Settling asks whether it was paid back or forgiven.
 - iPhone: opening a person or loan from Splits/Loans no longer shows the screen twice.

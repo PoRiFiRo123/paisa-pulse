@@ -54,7 +54,6 @@ struct HomeView: View {
       .listRowBackground(Color.clear)
     }
     .navigationTitle(month.start.formatted(.dateTime.month(.wide)))
-    .navigationDestination(for: Txn.self) { TransactionDetailView(txn: $0) }
     .toolbar {
       ToolbarItem(placement: .topBarLeading) {
         NavigationLink(value: NavRoute.calendar) { Image(systemName: "calendar") }

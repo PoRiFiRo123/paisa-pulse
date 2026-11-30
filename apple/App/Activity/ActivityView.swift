@@ -124,7 +124,6 @@ struct ActivityView: View {
     .navigationTitle(selecting ? (selection.isEmpty ? "Select" : "\(selection.count) selected") : "Activity")
     .navigationBarTitleDisplayMode(selecting ? .inline : .automatic)
     .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Payee, note, category, amount")
-    .navigationDestination(for: Txn.self) { TransactionDetailView(txn: $0) }
     .onChange(of: selecting) { _, on in router.hideTabBar = on }
     .onDisappear { router.hideTabBar = false }
     .toolbar {
@@ -298,6 +297,5 @@ struct SearchView: View {
     }
     .navigationTitle("Search")
     .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
-    .navigationDestination(for: Txn.self) { TransactionDetailView(txn: $0) }
   }
 }

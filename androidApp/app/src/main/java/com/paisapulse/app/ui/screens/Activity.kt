@@ -255,6 +255,9 @@ object Search {
   val l = remember(db) { Lookups(db) }
   val (icon, color) = l.badge(t)
   val splits = db.splitEntries.filter { it.txnId == t.id }
+  // A transfer made by a loan (LoanMoney) is changed from the loan, so the two stay in step.
+  val loan = if (t.source == "loan") db.loans.firstOrNull { it.txnId == t.id }
+    ?: db.loanPayments.firstOrNull { it.txnId == t.id }?.let { p -> db.loans.firstOrNull { it.id == p.loanId } } else null
   val ctx = androidx.compose.ui.platform.LocalContext.current
   var savingTemplate by remember { mutableStateOf(false) }
   var viewing by remember { mutableStateOf(false) }
@@ -268,7 +271,7 @@ object Search {
     }
   }
   PScreen("", large = false, back = true, actions = {
-    Text("Edit", style = T.body, color = C.accent, modifier = Modifier.glass(CircleShape).padding(horizontal = 16.dp, vertical = 11.dp)
+    if (loan == null) Text("Edit", style = T.body, color = C.accent, modifier = Modifier.glass(CircleShape).padding(horizontal = 16.dp, vertical = 11.dp)
       .then(Modifier.combinedClickableCompat({ Ui.sheet = Sheet.Add(t.kind, editId = t.id) }, {})))
   }) {
     item {
@@ -297,6 +300,7 @@ object Search {
         Divider(); PRow("Trip", value = listOfNotNull(trip.name, t.tripItemId?.let { i -> db.tripItems.firstOrNull { it.id == i }?.label }).joinToString(" · "),
           chevron = true, onClick = { Ui.push(Route.TripDetail(trip.id)) })
       }
+      loan?.let { ln -> Divider(); PRow("Loan", value = if (ln.lent) "Lent to ${ln.person}" else "Borrowed from ${ln.person}", chevron = true, onClick = { Ui.push(Route.LoanDetail(ln.id)) }) }
       t.note?.takeIf { it.isNotBlank() }?.let { Divider(); PRow("Note", value = it) }
       if (!t.tags.isNullOrEmpty()) { Divider(); PRow("Tags", value = t.tags.joinToString(" ") { "#$it" }, valueColor = C.accent) }
       if (t.source != null && t.source != "manual") { Divider(); PRow("Added by", value = t.source.replaceFirstChar { it.uppercase() }) }
@@ -351,7 +355,8 @@ object Search {
         pickPhoto.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
       })
     }
-    group {
+    if (loan != null) group { Text("This was recorded by a loan. Change or delete it from the loan so the two stay in step.", style = T.subhead, color = C.secondary, modifier = Modifier.padding(16.dp)) }
+    else group {
       PRow("Edit", titleColor = C.accent, leading = { Icon2("pencil") }, onClick = { Ui.sheet = Sheet.Add(t.kind, editId = t.id) })
       Divider(56.dp); PRow("Save as Template", titleColor = C.accent, leading = { Icon2("bolt.fill") }, onClick = { savingTemplate = true })
       Divider(56.dp); PRow("Duplicate", titleColor = C.accent, leading = { Icon2("plus.square.on.square") }, onClick = { TxnOps.duplicate(t) })
