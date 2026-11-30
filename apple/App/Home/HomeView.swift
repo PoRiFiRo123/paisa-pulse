@@ -57,7 +57,7 @@ struct HomeView: View {
     .navigationDestination(for: Txn.self) { TransactionDetailView(txn: $0) }
     .toolbar {
       ToolbarItem(placement: .topBarLeading) {
-        NavigationLink { CalendarView() } label: { Image(systemName: "calendar") }
+        NavigationLink(value: NavRoute.calendar) { Image(systemName: "calendar") }
           .accessibilityLabel("Calendar")
       }
       // One tap hides every amount in the app (and in the app switcher).
@@ -161,7 +161,7 @@ struct HomeView: View {
             .padding(.vertical, 4)
           }
           .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-          NavigationLink { InsightsView() } label: { Label("Insights", systemImage: "chart.bar.xaxis") }
+          NavigationLink(value: NavRoute.insights("month")) { Label("Insights", systemImage: "chart.bar.xaxis") }
         }
       }
     case "budgets":
@@ -206,7 +206,7 @@ struct HomeView: View {
       if Calendar.current.dateComponents([.day], from: month.start, to: .now).day ?? 99 < 7,
          txns.contains(where: { $0.occurredAt < month.start }) {
         Section {
-          NavigationLink { RecapView(offset: -1) } label: {
+          NavigationLink(value: NavRoute.recap(-1)) {
             HStack(spacing: 12) {
               CategoryBadge(icon: "sparkles", color: "#5E5CE6", size: 36)
               VStack(alignment: .leading, spacing: 2) {

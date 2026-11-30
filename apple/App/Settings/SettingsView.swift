@@ -54,8 +54,8 @@ struct SettingsView: View {
 
       Section("Money") {
         NavigationLink { CategoriesView() } label: { row("Categories", "square.grid.2x2.fill", "#FF9500") }
-        NavigationLink { BudgetsView() } label: { row("Budgets", "gauge.with.dots.needle.33percent", "#5E5CE6") }
-        NavigationLink { BillsView() } label: { row("Bills", "calendar.badge.clock", "#FF3B30") }
+        NavigationLink(value: NavRoute.budgets) { row("Budgets", "gauge.with.dots.needle.33percent", "#5E5CE6") }
+        NavigationLink(value: NavRoute.bills) { row("Bills", "calendar.badge.clock", "#FF3B30") }
         NavigationLink { RecurringView() } label: { row("Recurring", "repeat", "#30B0C7") }
         NavigationLink { SubscriptionsView() } label: { row("Subscriptions", "creditcard.and.123", "#32ADE6") }
         NavigationLink { TemplatesView() } label: { row("Templates", "bolt.fill", "#FFB800") }
@@ -82,10 +82,10 @@ struct SettingsView: View {
 
       Section("See") {
         NavigationLink(value: NavRoute.planning) { row("Planning", "airplane", "#2563EB") }
-        NavigationLink { InsightsView() } label: { row("Insights", "chart.bar.xaxis", "#AF52DE") }
-        NavigationLink { CalendarView() } label: { row("Calendar", "calendar", "#FF2D55") }
+        NavigationLink(value: NavRoute.insights("month")) { row("Insights", "chart.bar.xaxis", "#AF52DE") }
+        NavigationLink(value: NavRoute.calendar) { row("Calendar", "calendar", "#FF2D55") }
         NavigationLink { NetWorthView() } label: { row("Net Worth", "chart.line.uptrend.xyaxis", "#34C759") }
-        NavigationLink { RecapView(offset: -1) } label: { row("Monthly Recap", "sparkles", "#5E5CE6") }
+        NavigationLink(value: NavRoute.recap(-1)) { row("Monthly Recap", "sparkles", "#5E5CE6") }
         NavigationLink { TagsView() } label: { row("Tags", "number", "#FF9500") }
         NavigationLink { ConverterView() } label: { row("Currency Converter", "dollarsign.arrow.circlepath", "#30B0C7") }
         NavigationLink { MainCurrencyView() } label: {

@@ -19,6 +19,10 @@ enum NavRoute: Hashable {
   case bills
   case budgets
   case inbox
+  case calendar
+  /// Monthly Recap, `offset` months from this one (-1 = last month).
+  case recap(Int)
+  case txn(String)
   /// Insights on a period ("week", "month"…).
   case insights(String)
   case trip(String)
@@ -45,6 +49,9 @@ struct NavRouteView: View {
     case .bills: BillsView()
     case .budgets: BudgetsView()
     case .inbox: InboxView()
+    case .calendar: CalendarView()
+    case .recap(let o): RecapView(offset: o)
+    case .txn(let id): TxnByID(id: id)
     case .insights(let k): InsightsView(kind: PeriodKind(rawValue: k) ?? .month)
     case .trip(let id): TripByID(id: id)
     case .account(let id): AccountByID(id: id)
@@ -61,6 +68,12 @@ private struct Gone: View {
   var body: some View {
     ContentUnavailableView(text, systemImage: "tray", description: Text("Go back to see the rest."))
   }
+}
+
+private struct TxnByID: View {
+  @Query private var found: [Txn]
+  init(id: String) { _found = Query(filter: #Predicate<Txn> { $0.id == id && $0.deletedAt == nil }) }
+  var body: some View { if let t = found.first { TransactionDetailView(txn: t) } else { Gone(text: "This transaction was deleted") } }
 }
 
 private struct TripByID: View {
