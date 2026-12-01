@@ -4,6 +4,7 @@ Newest first. Every push to `main` becomes a GitHub Release `build-<number>` wit
 `PaisaPulse.apk` (Android) and `PaisaPulse.ipa` (iPhone, free Apple ID). See [docs/INSTALL.md](docs/INSTALL.md).
 
 ## [Unreleased]
+- iPhone: Install Now. Connect Paisa Pulse to your Pi once (open the link its setup prints) and Settings shows "Install Build N Now": the Pi installs it straight away while your phone is unlocked. The Pi also checks for new builds every 10 minutes instead of every 2 hours.
 - Screenshots: money-received screens with a "+" before the amount (e.g. CRED "+₹51,020.23") are read even when the text reader misses or misreads the ₹.
 - Loans are now called "Lent & Borrowed" everywhere (both apps and the website).
 - Budgets: optional monthly roll-over (off by default): last month's leftover is added to this month's limit, or an overspend is taken off.

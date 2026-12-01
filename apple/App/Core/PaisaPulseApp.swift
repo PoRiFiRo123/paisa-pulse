@@ -90,6 +90,13 @@ struct ToastMessage: Identifiable, Equatable {
     } else if url.host == "capture" {
       captureMode = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "mode" }?.value == "alerts" ? "alerts" : "screenshot"
       capture = true
+    } else if url.host == "pi" {
+      // paisapulse://pi?host=frame.local:8787&token=… from pi-sideload's setup: connects Install Now.
+      let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+      if let h = q.first(where: { $0.name == "host" })?.value, let t = q.first(where: { $0.name == "token" })?.value, !h.isEmpty, !t.isEmpty {
+        PiInstaller.shared.connect(host: h, token: t)
+        show("Connected to your Pi")
+      }
     } else if url.host == "invite" {
       invite = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "c" })?.value.map { InviteCode(code: $0) }
     } else if url.host == "open" {

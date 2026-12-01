@@ -36,6 +36,10 @@ targets:
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         NSFaceIDUsageDescription: Paisa Pulse uses Face ID to keep your finances private.
+        # Install Now talks to the user's Raspberry Pi (pi-sideload) over the home network, plain HTTP with a key.
+        NSLocalNetworkUsageDescription: Paisa Pulse asks your Raspberry Pi on this Wi-Fi to install new builds when you tap Install Now.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
         NSCameraUsageDescription: Scan a card to fill in its network, last 4 digits and expiry. The full number is never stored.
         NSContactsUsageDescription: Find friends from your contacts who use Paisa Pulse. Numbers are turned into fingerprints on your phone; the numbers aren't sent.
         UIBackgroundModes: [fetch]
