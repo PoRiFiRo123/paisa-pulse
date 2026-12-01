@@ -94,7 +94,7 @@ struct ToastMessage: Identifiable, Equatable {
       // paisapulse://pi?host=frame.local:8787&token=… from pi-sideload's setup: connects Install Now.
       let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
       if let h = q.first(where: { $0.name == "host" })?.value, let t = q.first(where: { $0.name == "token" })?.value, !h.isEmpty, !t.isEmpty {
-        PiInstaller.shared.connect(host: h, token: t)
+        Task { @MainActor in PiInstaller.shared.connect(host: h, token: t) }
         show("Connected to your Pi")
       }
     } else if url.host == "invite" {
