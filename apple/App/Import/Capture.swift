@@ -156,9 +156,10 @@ enum ScreenshotParser {
       if let m = money.first(line), let p = paise(m[1]) { return p }
     }
     // OCR often reads the ₹ sign as Z, %, ?, a dot or 2 on a line of its own amount ("Z349", "% 1,245.00", "·1,000" from CRED).
-    for line in lines { if let m = Rx("^[z%?·•*~₴₸₺]\\s?(\\d[\\d,]*(?:\\.\\d{1,2})?)$").first(line), let p = paise(m[1]) { return p } }
+    // A leading + or − ("+₹51,020.23" on CRED's received screen) is allowed before the misread sign or the bare number.
+    for line in lines { if let m = Rx("^[+−-]?\\s?[z%?·•*~₴₸₺]\\s?(\\d[\\d,]*(?:\\.\\d{1,2})?)$").first(line), let p = paise(m[1]) { return p } }
     for line in lines {
-      guard let m = Rx("^([\\d,]{1,9}(?:\\.\\d{2})?)$").first(line) else { continue }
+      guard let m = Rx("^[+−-]?\\s?([\\d,]{1,9}(?:\\.\\d{2})?)$").first(line) else { continue }
       if !Rx("^\\d{10,}$").test(m[1].replacingOccurrences(of: ",", with: "")), let p = paise(m[1]) { return p }
     }
     return nil
