@@ -137,6 +137,7 @@ The user compared us with the Quanto app and asked for everything except receipt
 Load the `paisa-dev` skill (`.claude/skills/paisa-dev/SKILL.md`) before any work: build/test loop, CI, the free-signing iOS variant and the update check.
 - **CI** (`.github/workflows/build.yml`): every push builds a release APK and a free-Apple-ID .ipa; `main` publishes Release `build-<run number>`. No EAS for iOS (needs a paid account).
 - **Free signing** (`app.config.js`, `PAISA_FREE_SIGNING=1`): app + widget only, no Siri extension, no iCloud; App Group resolved at run time from `ALTAppGroups` (`modules/app-group`). Chosen with the user: app + widget, same iOS look on Android.
+- **Install Now via the Pi (iPhone only, Dec 2026):** the user's Pi runs pi-sideload (separate repo `PoRiFiRo123/pi-sideload`): cron every 10 min + `trigger.py` (systemd `pi-sideload-trigger`, port 8787, `Authorization: Bearer <trigger_token>`, `GET /status`, `POST /install`). Its setup prints `paisapulse://pi?host=<host:port>&token=…`; the app stores the host in defaults and the key in the Keychain (`PiInstaller`, `App/Features/PiInstaller.swift`). Settings shows **Install Build N Now** when connected and a build is available, plus a Pi Installer section. Info.plist: `NSLocalNetworkUsageDescription`, ATS `NSAllowsLocalNetworking`. Android doesn't need it (it installs APKs itself).
 - **Updates** (`src/features/updates`): compares `build-N` with `BUILD_NUMBER`; Android opens the APK, iPhone opens SideStore.
 
 ## Native iPhone app (Swift, Nov 2026)

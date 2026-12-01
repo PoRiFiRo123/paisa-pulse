@@ -16,6 +16,7 @@ struct SettingsView: View {
   @AppStorage(PrefKey.merchantLogos, store: AppGroup.defaults) private var merchantLogos = false
   @Environment(Router.self) private var router
   @State private var updates = UpdateChecker.shared
+  @State private var pi = PiInstaller.shared
   @State private var checking = false
   @State private var upToDate = false
   @State private var csvURL: URL?
@@ -24,11 +25,27 @@ struct SettingsView: View {
     Form {
       Section { NavigationLink { AccountView() } label: { AccountRowLabel() } }
       if let a = updates.available {
-        Section {
-          Button { updates.install(openURL) } label: {
-            row("Software Update", "arrow.down.circle.fill", "#34C759", value: "Build \(a.build)")
+        if pi.connected {
+          Section {
+            Button { Task { await pi.installNow(expecting: a.build) } } label: {
+              HStack {
+                row("Install Build \(a.build) Now", "arrow.down.circle.fill", "#34C759")
+                Spacer()
+                if pi.busy { ProgressView() }
+              }
+            }
+            .disabled(pi.busy)
+          } footer: {
+            Text(pi.error ?? (pi.busy ? "Your Pi is installing it. Keep this phone unlocked; Paisa Pulse closes when the new build lands. Your data stays."
+                              : "Your Pi installs it over this one while the phone is unlocked. Your data stays."))
           }
-        } footer: { Text("Opens the new build in SideStore, which installs it over this one. Your data stays.") }
+        } else {
+          Section {
+            Button { updates.install(openURL) } label: {
+              row("Software Update", "arrow.down.circle.fill", "#34C759", value: "Build \(a.build)")
+            }
+          } footer: { Text("Opens the new build in SideStore, which installs it over this one. Your data stays.") }
+        }
       }
 
       Section("Appearance") {
@@ -132,6 +149,21 @@ struct SettingsView: View {
         }
       } header: { Text("Data") }
 
+      if pi.connected && !Distribution.isAppStore {
+        Section {
+          if let s = pi.status {
+            LabeledContent("Installed by your Pi", value: s.tag.map { $0.replacingOccurrences(of: "build-", with: "Build ") } ?? "Not yet")
+            if let r = s.nextResign { LabeledContent("Re-signs", value: Date(timeIntervalSince1970: r).formatted(.dateTime.weekday(.abbreviated).day().month())) }
+            if let e = s.lastError { Text("Last try: \(e)").font(.footnote).foregroundStyle(.secondary) }
+          } else if let e = pi.error {
+            Text(e).font(.footnote).foregroundStyle(.secondary)
+          }
+          Button("Disconnect Pi", role: .destructive) { pi.disconnect() }
+        } header: { Text("Pi Installer") } footer: {
+          Text("Checks for new builds every 10 minutes. Install Now works on your home Wi-Fi.")
+        }
+      }
+
       Section {
         VStack(spacing: 4) {
           Text("Paisa Pulse \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") (build \(UpdateChecker.currentBuild))")
@@ -150,7 +182,7 @@ struct SettingsView: View {
       .listRowBackground(Color.clear)
     }
     .navigationTitle("Settings")
-    .task { _ = await updates.check() }
+    .task { _ = await updates.check(); if pi.connected { await pi.refresh() } }
   }
 
   private func row(_ title: String, _ icon: String, _ color: String, value: String? = nil) -> some View {
