@@ -77,4 +77,15 @@ class ScreenshotAppsTest {
     val d = ScreenshotParser.parse(listOf("Payment pending", "₹500", "Paid to", "Zepto"), ctx())!!
     assertEquals(false, d.include); assertEquals("Zepto", d.payee)
   }
+
+  /** CRED "received" receipt: "+₹51,020.23", "from <sender>", "RECEIVED IN" + masked account. OCR may drop or misread the ₹ after the +. */
+  @Test fun credReceived() {
+    for (amt in listOf("+₹51,020.23", "+%51,020.23", "+51,020.23", "+ ₹51,020.23", "+Z51,020.23")) {
+      val d = ScreenshotParser.parse(listOf("Nishit Raghunandan Kirani receiv...", amt, "from Claxon Tourname", "ON 01 DEC '26", "RECEIVED IN", "•••• 9012",
+        "REFERENCE NUMBER", "633529021668", "NARRATION", "IMPS/P2A/633529021668/CLAXON..."), ctx())
+      assertEquals(amt, 5_102_023L, d?.amount)
+      assertEquals(amt, "income", d!!.type); assertEquals(amt, "Claxon Tourname", d.payee); assertEquals(amt, "bob", d.accountId)
+      assertEquals(amt, listOf(12, 1), hm(d.occurredAt).take(2)); assertEquals(amt, null, d.warning)
+    }
+  }
 }

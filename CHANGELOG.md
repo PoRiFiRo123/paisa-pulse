@@ -4,6 +4,7 @@ Newest first. Every push to `main` becomes a GitHub Release `build-<number>` wit
 `PaisaPulse.apk` (Android) and `PaisaPulse.ipa` (iPhone, free Apple ID). See [docs/INSTALL.md](docs/INSTALL.md).
 
 ## [Unreleased]
+- Screenshots: money-received screens with a "+" before the amount (e.g. CRED "+₹51,020.23") are read even when the text reader misses or misreads the ₹.
 - Loans are now called "Lent & Borrowed" everywhere (both apps and the website).
 - Budgets: optional monthly roll-over (off by default): last month's leftover is added to this month's limit, or an overspend is taken off.
 - Home: new "Splits and loans" section shows what people owe you and what you owe, with a tap through to Splits or Loans (can be moved or hidden in Home Screen settings).

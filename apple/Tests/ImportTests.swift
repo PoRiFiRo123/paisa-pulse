@@ -423,6 +423,17 @@ final class ScreenshotAppsTests: XCTestCase {
     let d = ScreenshotParser.parse(["Payment pending", "₹500", "Paid to", "Zepto"], ctx: ctx)!
     XCTAssertFalse(d.include); XCTAssertEqual(d.payee, "Zepto")
   }
+
+  /// CRED "received" receipt: "+₹51,020.23", "from <sender>", "RECEIVED IN" + masked account. OCR may drop or misread the ₹ after the +.
+  func testCredReceived() {
+    for amt in ["+₹51,020.23", "+%51,020.23", "+51,020.23", "+ ₹51,020.23", "+Z51,020.23"] {
+      let d = ScreenshotParser.parse(["Nishit Raghunandan Kirani receiv...", amt, "from Claxon Tourname", "ON 01 DEC '26", "RECEIVED IN", "•••• 9012",
+                                      "REFERENCE NUMBER", "633529021668", "NARRATION", "IMPS/P2A/633529021668/CLAXON..."], ctx: ctx)
+      XCTAssertEqual(d?.amount, 5_102_023, amt)
+      XCTAssertEqual(d?.type, .income, amt); XCTAssertEqual(d?.payee, "Claxon Tourname", amt); XCTAssertEqual(d?.accountId, "bob", amt)
+      XCTAssertEqual(d.map { Array(hm($0.occurredAt).prefix(2)) }, [12, 1], amt); XCTAssertNil(d?.warning, amt)
+    }
+  }
 }
 
 /// Payment method, currencies and trips (same cases as Android V2Test).
