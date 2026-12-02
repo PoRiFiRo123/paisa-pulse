@@ -100,10 +100,19 @@ enum Ask {
   private static let generic: Set<String> = ["bank", "card", "credit", "debit", "account", "savings", "saving", "current", "salary", "cash", "wallet", "my"]
 
   private static func account(_ t: String, _ d: DataSet) -> String? {
-    d.accounts.filter { $0.archivedAt == nil && $0.id != LoanMoney.accountId }.first { a in
-      ([a.name] + [a.institution].compactMap { $0 }).flatMap { n in [n.lowercased()] + n.lowercased().split(separator: " ").map(String.init) }
-        .filter { $0.count >= 3 && !generic.contains($0) }.contains { has("\\b\(esc($0))\\b", t) }
-    }?.id
+    for a in d.accounts where a.archivedAt == nil && a.id != LoanMoney.accountId {
+      var names: [String] = [a.name.lowercased()]
+      if let i = a.institution { names.append(i.lowercased()) }
+      var words: [String] = []
+      for n in names {
+        words.append(n)
+        for w in n.split(separator: " ") { words.append(String(w)) }
+      }
+      for w in words where w.count >= 3 && !generic.contains(w) {
+        if has("\\b" + esc(w) + "\\b", t) { return a.id }
+      }
+    }
+    return nil
   }
 
   private static func friend(_ t: String, _ d: DataSet) -> String? {
