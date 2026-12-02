@@ -52,6 +52,8 @@ sealed interface Route {
   data object Bills : Route
   /** Insights opened on a period ("week", "month"…), e.g. from the weekly notification. */
   data class InsightsFor(val kind: String) : Route
+  /** Ask about your money, optionally with a question already asked (Siri on iPhone, the widget, deep link). */
+  data class Ask(val question: String? = null) : Route
 }
 
 sealed interface Sheet {
@@ -127,6 +129,7 @@ object Ui {
       "open" -> {
         val r: Route? = when (uri.lastPathSegment) {
           "insights" -> Route.InsightsFor(uri.getQueryParameter("period") ?: "week")
+          "ask" -> Route.Ask(uri.getQueryParameter("q"))
           "bills" -> Route.Bills; "budgets" -> Route.Budgets; "loans" -> Route.Loans; "splits" -> Route.Splits; "inbox" -> Route.Inbox
           "loan" -> uri.getQueryParameter("id")?.let { Route.LoanDetail(it) }
           "account" -> uri.getQueryParameter("id")?.let { Route.AccountDetail(it) }

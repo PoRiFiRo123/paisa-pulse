@@ -84,6 +84,7 @@ import java.io.File
       PRow("Planning", leading = { Badge("airplane", "#2563EB") }, chevron = true, onClick = { Ui.push(Route.Planning) })
       Divider(56.dp)
       PRow("Insights", leading = { Badge("chart.bar.xaxis", "#AF52DE") }, chevron = true, onClick = { Ui.push(Route.Insights) })
+      Divider(56.dp); PRow("Ask", subtitle = "Questions about your money, on this phone", leading = { Badge("sparkles", "#5E5CE6") }, chevron = true, onClick = { Ui.push(Route.Ask()) })
       Divider(56.dp); PRow("Calendar", leading = { Badge("calendar", "#FF2D55") }, chevron = true, onClick = { Ui.push(Route.Calendar) })
       Divider(56.dp); PRow("Net Worth", leading = { Badge("chart.line.uptrend.xyaxis", "#34C759") }, chevron = true, onClick = { Ui.push(Route.NetWorth) })
       Divider(56.dp); PRow("Monthly Recap", leading = { Badge("sparkles", "#5E5CE6") }, chevron = true, onClick = { Ui.push(Route.Recap(-1)) })

@@ -4,6 +4,9 @@ Newest first. Every push to `main` becomes a GitHub Release `build-<number>` wit
 `PaisaPulse.apk` (Android) and `PaisaPulse.ipa` (iPhone, free Apple ID). See [docs/INSTALL.md](docs/INSTALL.md).
 
 ## [Unreleased]
+- Ask about your money (typed or spoken, English + Hinglish), answered on the phone; Apple Intelligence helps with unusual wording on iPhone; Siri "Ask Paisa Pulse" and "Log in Paisa Pulse".
+- Voice entry ("Say It") on iPhone; Hinglish amounts, dates and categories on both apps.
+- Quick Add picks the category as you type the title.
 - Screenshots: also read a ₹ that the iPhone sees as "R" or "F" ("+R51,020.23"), and masked accounts read as "...• 7556".
 - iPhone: Install Now. Connect Paisa Pulse to your Pi once (open the link its setup prints) and Settings shows "Install Build N Now": the Pi installs it straight away while your phone is unlocked. The Pi also checks for new builds every 10 minutes instead of every 2 hours.
 - Screenshots: money-received screens with a "+" before the amount (e.g. CRED "+₹51,020.23") are read even when the text reader misses or misreads the ₹.

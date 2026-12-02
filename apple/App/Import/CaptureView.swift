@@ -6,7 +6,8 @@ import Vision
 /// Read payment screenshots (GPay, PhonePe, Paytm, CRED, bank apps) with on-device text recognition,
 /// then review and add them. Same flow as the Android app's screenshot capture.
 struct CaptureView: View {
-  /// "screenshot", or "alerts": bank messages queued by the Log Bank Message shortcut.
+  /// "screenshot", "voice" (say or type entries: "chai 40, auto 120 aur lunch 350"),
+  /// or "alerts": bank messages queued by the Log Bank Message shortcut.
   var mode = "screenshot"
   @Query(sort: \Account.sortOrder) private var accounts: [Account]
   @Query(sort: \Category.sortOrder) private var categories: [Category]
@@ -19,11 +20,35 @@ struct CaptureView: View {
   @State private var drafts: [CaptureDraft] = []
   @State private var unread = 0
   @State private var reading = false
+  @State private var speech = SpeechListener()
+  @State private var spoken = ""
 
   var body: some View {
     let lookups = Lookups(accounts: accounts, categories: categories)
     List {
-      if mode == "alerts" {
+      if mode == "voice" {
+        Section {
+          TextField("Say or type: chai 40, auto 120 aur lunch 350 kal", text: $spoken, axis: .vertical)
+            .lineLimit(2...5)
+            .onSubmit { readVoice() }
+          HStack(spacing: 12) {
+            Button { speech.toggle() } label: {
+              Label(speech.listening ? "Stop" : "Speak", systemImage: speech.listening ? "stop.fill" : "mic.fill")
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent).tint(speech.listening ? .red : .accentColor)
+            Button { readVoice() } label: { Label("Read It", systemImage: "text.magnifyingglass").frame(maxWidth: .infinity) }
+              .buttonStyle(.bordered).disabled(spoken.trimmingCharacters(in: .whitespaces).isEmpty)
+          }
+          .controlSize(.large)
+          .listRowBackground(Color.clear)
+        } footer: {
+          Text(speech.error ?? (unread > 0 ? "Couldn't find an amount in \(unread) part\(unread == 1 ? "" : "s"). Say it like \"250 lunch\"."
+               : "Several at once, in English or Hinglish: amounts, \"yesterday\" or \"kal\", accounts (\"from Axis\"), people (\"to Rahul\"). " +
+                 (speech.onDevice ? "Speech is recognised on this phone." : "")))
+        }
+        .onChange(of: speech.text) { _, t in if speech.listening { spoken = t } }
+      } else if mode == "alerts" {
         Section {} footer: {
           Text(drafts.isEmpty ? "No bank messages waiting. Set up the automation in Settings › Auto-capture." : "From your bank messages. Tick the ones to add.")
         }
@@ -46,8 +71,15 @@ struct CaptureView: View {
       }
       ForEach($drafts) { $d in DraftRow(draft: $d, lookups: lookups, accounts: accounts.filter { $0.archivedAt == nil }, categories: categories) }
     }
-    .navigationTitle(mode == "alerts" ? "Bank Messages" : "From Screenshots")
-    .task { if mode == "alerts" { loadAlerts() } }
+    .navigationTitle(mode == "alerts" ? "Bank Messages" : mode == "voice" ? "Say It" : "From Screenshots")
+    .task {
+      if mode == "alerts" { loadAlerts() }
+      if mode == "voice" {
+        speech.onFinish = { said in spoken = said; readVoice() }
+        await speech.start()
+      }
+    }
+    .onDisappear { speech.stop() }
     .toolbar {
       ToolbarItem(placement: .confirmationAction) {
         let n = drafts.filter { $0.include && $0.accountId != nil }.count
@@ -58,6 +90,17 @@ struct CaptureView: View {
       guard !picked.isEmpty else { return }
       Task { await read(picked); items = [] }
     }
+  }
+
+  /// Spoken or typed sentence → entries to check (VoiceParser, same as Android).
+  private func readVoice() {
+    let said = spoken.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !said.isEmpty else { return }
+    let ctx = CaptureDrafts.context(accounts: accounts, categories: categories, txns: Array(txns),
+                                    defaultAccountId: lastAccountId.isEmpty ? nil : lastAccountId)
+    let parsed = VoiceParser.parse(said, ctx: ctx)
+    withAnimation(.quick) { drafts = parsed.drafts }
+    unread = parsed.skipped.count
   }
 
   private func read(_ picked: [PhotosPickerItem]) async {
@@ -100,10 +143,10 @@ struct CaptureView: View {
     var added: [Txn] = []
     for d in drafts where d.include {
       guard let accountId = d.accountId else { continue }
-      let alert = mode == "alerts"
+      let alert = mode == "alerts", voice = mode == "voice"
       let t = Txn(type: d.type, amount: d.amount, accountId: accountId, toAccountId: d.toAccountId, categoryId: d.categoryId,
-                  payee: d.payee, note: d.note, occurredAt: d.occurredAt, source: alert ? "sms" : "screenshot", externalId: alert ? d.key : nil)
-      if d.type != .transfer { t.paymentMethod = alert ? (PaymentMethod.fromText(d.source) ?? .upi).rawValue : PaymentMethod.upi.rawValue }
+                  payee: d.payee, note: d.note, occurredAt: d.occurredAt, source: alert ? "sms" : voice ? "voice" : "screenshot", externalId: alert ? d.key : nil)
+      if d.type != .transfer && !voice { t.paymentMethod = alert ? (PaymentMethod.fromText(d.source) ?? .upi).rawValue : PaymentMethod.upi.rawValue }
       context.insert(t)
       added.append(t)
     }

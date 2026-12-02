@@ -37,6 +37,8 @@ targets:
         LSSupportsOpeningDocumentsInPlace: true
         NSFaceIDUsageDescription: Paisa Pulse uses Face ID to keep your finances private.
         # Install Now talks to the user's Raspberry Pi (pi-sideload) over the home network, plain HTTP with a key.
+        NSSpeechRecognitionUsageDescription: Paisa Pulse turns what you say into entries and questions. On phones that support it, this happens on the phone.
+        NSMicrophoneUsageDescription: Paisa Pulse listens when you tap the mic to add entries or ask about your money.
         NSLocalNetworkUsageDescription: Paisa Pulse asks your Raspberry Pi on this Wi-Fi to install new builds when you tap Install Now.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
