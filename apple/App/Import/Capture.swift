@@ -156,8 +156,8 @@ enum ScreenshotParser {
       if let m = money.first(line), let p = paise(m[1]) { return p }
     }
     // OCR often reads the ₹ sign as Z, %, ?, a dot or 2 on a line of its own amount ("Z349", "% 1,245.00", "·1,000" from CRED).
-    // A leading + or − ("+₹51,020.23" on CRED's received screen) is allowed before the misread sign or the bare number.
-    for line in lines { if let m = Rx("^[+−-]?\\s?[z%?·•*~₴₸₺]\\s?(\\d[\\d,]*(?:\\.\\d{1,2})?)$").first(line), let p = paise(m[1]) { return p } }
+    // ₹ is often read as z, %, ?, R or F. A leading + or − ("+₹51,020.23" on CRED's received screen, read as "+R51,020.23") is allowed too.
+    for line in lines { if let m = Rx("^[+−-]?\\s?[z%?·•*~₴₸₺rRfF]\\s?(\\d[\\d,]*(?:\\.\\d{1,2})?)$").first(line), let p = paise(m[1]) { return p } }
     for line in lines {
       guard let m = Rx("^[+−-]?\\s?([\\d,]{1,9}(?:\\.\\d{2})?)$").first(line) else { continue }
       if !Rx("^\\d{10,}$").test(m[1].replacingOccurrences(of: ",", with: "")), let p = paise(m[1]) { return p }
@@ -245,9 +245,9 @@ enum ScreenshotParser {
   }
 
   private static func accountFrom(_ lines: [String], _ ctx: CaptureContext) -> CaptureAccount? {
-    let own = lines.filter { Rx("(debited|credited|from|account|a/c|bank|xx|\\*{2,}|•{2,})").test($0) }
+    let own = lines.filter { Rx("(debited|credited|from|account|a/c|bank|xx|\\*{2,}|[•·.*]{2,}\\s*\\d{4})").test($0) }
     for line in own {
-      if let l4 = Rx("(?:x{2,}|\\*{2,}|•{2,}|\\.{2,}|a/c\\s*(?:no\\.?)?\\s*|ending\\s*(?:in|with)?\\s*)\\s*(\\d{4})\\b").first(line)?[1], let hit = ctx.accounts.first(where: { $0.last4 == l4 }) { return hit }
+      if let l4 = Rx("(?:[x*•·.]{2,}|a/c\\s*(?:no\\.?)?\\s*|ending\\s*(?:in|with)?\\s*)\\s*(\\d{4})\\b").first(line)?[1], let hit = ctx.accounts.first(where: { $0.last4 == l4 }) { return hit }
     }
     for line in own { if let hit = CaptureDrafts.findAccount(line, ctx.accounts) { return hit.account } }
     return nil
