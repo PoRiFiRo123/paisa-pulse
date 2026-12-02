@@ -62,6 +62,17 @@ struct HomeView: View {
         NavigationLink(value: NavRoute.calendar) { Image(systemName: "calendar") }
           .accessibilityLabel("Calendar")
       }
+      // Voice: tap to say entries; hold for Ask.
+      ToolbarItem(placement: .topBarTrailing) {
+        Menu {
+          Button { sayIt() } label: { Label("Say It", systemImage: "mic") }
+          Button { router.handle(url: URL(string: "paisapulse://open/ask")!) } label: { Label("Ask About Your Money", systemImage: "sparkles") }
+        } label: {
+          Image(systemName: "mic.fill")
+        } primaryAction: { sayIt() }
+        .accessibilityLabel("Say It")
+        .accessibilityHint("Hold for Ask")
+      }
       // One tap hides every amount in the app (and in the app switcher).
       ToolbarItem(placement: .topBarTrailing) {
         Button { withAnimation(.quick) { hidden.toggle() } } label: {
@@ -75,6 +86,12 @@ struct HomeView: View {
     .onAppear { pendingAlerts = PendingAlerts.all().count }
     .onChange(of: scenePhase) { _, p in if p == .active { pendingAlerts = PendingAlerts.all().count } }
     .onChange(of: router.capture) { _, open in if !open { pendingAlerts = PendingAlerts.all().count } }
+  }
+
+  private func sayIt() {
+    Haptic.soft()
+    router.captureMode = "voice"
+    router.capture = true
   }
 
   @ViewBuilder private func section(_ key: String, lookups: Lookups, month: DateInterval) -> some View {

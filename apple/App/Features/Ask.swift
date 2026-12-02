@@ -21,6 +21,11 @@ enum Ask {
     var friends: [Friend] = []; var entries: [SplitEntry] = []; var loans: [Loan] = []; var loanPayments: [LoanPayment] = []
   }
 
+  /// For the Say It mic: a question rather than entries to add.
+  static func looksLikeQuestion(_ text: String) -> Bool {
+    Rx("^\\s*(?:how|what|what's|whats|who|which|when|where|am i|do i|did i|have i|is my|are my|show me|tell me|kitna|kitne|kitni|kya|kaun|kab)\\b|\\?\\s*$").test(text)
+  }
+
   static let examples = ["How much did I spend on food this month?", "Biggest expense last week", "Swiggy kitna kharcha is mahine",
                          "Am I over budget?", "Who owes me money?", "How much do I have in Axis?"]
 

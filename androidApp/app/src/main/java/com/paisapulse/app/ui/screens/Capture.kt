@@ -85,6 +85,10 @@ import kotlin.coroutines.resume
   fun parseSentence(text: String) {
     if (text.isBlank()) return
     val r = VoicePeople.parseAll(text, context(), VoicePeople.People.of(Store.value))
+    // A question ("how much on food this month?", "kitna kharcha") goes to Ask instead.
+    if (r.drafts.isEmpty() && r.people.isEmpty() && drafts.isEmpty() && people.isEmpty() && Ask.looksLikeQuestion(text)) {
+      Ui.pop(); Ui.push(Route.Ask(text)); return
+    }
     val stamp = now()
     drafts = drafts + r.drafts.map { it.copy(key = "voice-${drafts.size}-${it.key}-$stamp") }
     people = people + r.people.map { it.copy(key = "${it.key}-${people.size}-$stamp") }

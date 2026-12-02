@@ -111,6 +111,12 @@ struct CaptureView: View {
     let ctx = CaptureDrafts.context(accounts: accounts, categories: categories, txns: Array(txns),
                                     defaultAccountId: lastAccountId.isEmpty ? nil : lastAccountId)
     let parsed = VoicePeople.parseAll(said, ctx: ctx, data: VoicePeople.People(friends: friends, entries: entries, loans: loans, payments: loanPayments))
+    // A question ("how much on food this month?", "kitna kharcha") goes to Ask instead.
+    if parsed.drafts.isEmpty, parsed.people.isEmpty, drafts.isEmpty, people.isEmpty, Ask.looksLikeQuestion(said) {
+      dismiss()
+      router.handle(url: URL(string: "paisapulse://open/ask?q=\(said.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")")!)
+      return
+    }
     withAnimation(.quick) { drafts = parsed.drafts; people = parsed.people }
     unread = parsed.skipped.count
   }
