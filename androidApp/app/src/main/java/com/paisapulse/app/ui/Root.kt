@@ -78,6 +78,7 @@ import dev.chrisbanes.haze.hazeSource
     is Route.TxnDetail -> TxnDetailScreen(r.id)
     is Route.AccountDetail -> AccountDetailScreen(r.id)
     Route.Insights -> InsightsScreen()
+    is Route.Ask -> AskScreen(r.question)
     is Route.InsightsFor -> InsightsScreen(com.paisapulse.app.logic.PeriodKind.entries.firstOrNull { it.name.equals(r.kind, true) } ?: com.paisapulse.app.logic.PeriodKind.Month)
     Route.Calendar -> CalendarScreen()
     Route.NetWorth -> NetWorthScreen()

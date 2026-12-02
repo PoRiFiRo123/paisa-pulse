@@ -59,16 +59,16 @@ object CaptureDrafts {
   }
 
   private val spoken = listOf(
-    ri("\\b(lunch|dinner|breakfast|brunch|snacks?|chai|tea|coffee|juice|food|meal|biryani|pizza|burger|dosa|idli|samosa|momos?|restaurant|cafe|canteen|tiffin|swiggy|zomato)\\b") to "Food & Dining",
-    ri("\\b(groceries|grocery|vegetables?|veggies|sabzi|fruits?|milk|eggs|bread|atta|rice|dal|kirana|ration)\\b") to "Groceries",
+    ri("\\b(lunch|dinner|breakfast|brunch|snacks?|chai|tea|coffee|juice|food|meal|biryani|pizza|burger|dosa|idli|samosa|momos?|restaurant|cafe|canteen|tiffin|swiggy|zomato|khana|nashta|chaat|thali|paratha|chai pani)\\b") to "Food & Dining",
+    ri("\\b(groceries|grocery|vegetables?|veggies|sabzi|fruits?|milk|eggs|bread|atta|rice|dal|kirana|ration|doodh|anda|ande|sabji|bazaar)\\b") to "Groceries",
     ri("\\b(petrol|diesel|fuel|cng)\\b") to "Fuel",
-    ri("\\b(auto|rickshaw|cab|taxi|uber|ola|rapido|metro|bus|train ticket|local train|toll|parking|fastag)\\b") to "Metro/Auto/Cab",
+    ri("\\b(auto|rickshaw|cab|taxi|uber|ola|rapido|metro|bus|train ticket|local train|toll|parking|fastag|kiraya bhada)\\b") to "Metro/Auto/Cab",
     ri("\\b(rent)\\b") to "Rent",
     ri("\\b(electricity|power bill|light bill)\\b") to "Electricity",
     ri("\\b(recharge|mobile bill|phone bill|wifi|internet|broadband)\\b") to "Mobile/Internet",
-    ri("\\b(medicines?|medical|doctor|pharmacy|hospital|clinic|tablets?|chemist)\\b") to "Health",
+    ri("\\b(medicines?|medical|doctor|pharmacy|hospital|clinic|tablets?|chemist|dawai|dawa|dawaai)\\b") to "Health",
     ri("\\b(movie|movies|cinema|concert|game|netflix)\\b") to "Entertainment",
-    ri("\\b(clothes|shirt|shoes|jeans|dress|kurta|shopping|amazon|flipkart|myntra)\\b") to "Shopping",
+    ri("\\b(clothes|shirt|shoes|jeans|dress|kurta|shopping|amazon|flipkart|myntra|kapde|kapda)\\b") to "Shopping",
     ri("\\b(flight|hotel|trip|travel|holiday)\\b") to "Travel",
     ri("\\b(haircut|salon|spa|gym|parlour)\\b") to "Personal Care",
     ri("\\b(gift|donation|temple|church|mosque|gurudwara)\\b") to "Gifts & Donations",
@@ -79,6 +79,9 @@ object CaptureDrafts {
     ri("\\b(cashback)\\b") to "Cashback",
     ri("\\b(interest)\\b") to "Interest",
   )
+
+  /** The category name a spoken or typed phrase points to ("chai" → Food & Dining), if any. */
+  fun spokenCategory(text: String): String? = spoken.firstOrNull { it.first.containsMatchIn(text) }?.second
 
   fun guessCategory(text: String, payee: String?, type: String, ctx: CaptureContext): String? {
     if (type == "transfer") return null
@@ -256,7 +259,9 @@ object VoiceParser {
     "eight" to 8, "nine" to 9, "ten" to 10, "eleven" to 11, "twelve" to 12, "thirteen" to 13, "fourteen" to 14, "fifteen" to 15, "sixteen" to 16,
     "seventeen" to 17, "eighteen" to 18, "nineteen" to 19)
   private val tens = mapOf("twenty" to 20, "thirty" to 30, "forty" to 40, "fifty" to 50, "sixty" to 60, "seventy" to 70, "eighty" to 80, "ninety" to 90)
-  private val scales = mapOf("hundred" to 100.0, "thousand" to 1000.0, "k" to 1000.0, "lakh" to 1e5, "lakhs" to 1e5, "lac" to 1e5, "lacs" to 1e5, "crore" to 1e7, "crores" to 1e7)
+  private val scales = mapOf("hundred" to 100.0, "thousand" to 1000.0, "k" to 1000.0, "lakh" to 1e5, "lakhs" to 1e5, "lac" to 1e5, "lacs" to 1e5, "crore" to 1e7, "crores" to 1e7,
+    // Hinglish: "2 hazaar", "5 sau".
+    "hazaar" to 1000.0, "hazar" to 1000.0, "hajar" to 1000.0, "hazzar" to 1000.0, "sau" to 100.0)
   private fun isNumWord(w: String) = w in units || w in tens || w in scales || w == "and" || w == "half"
 
   /** Splits keeping whitespace tokens, like JS text.split(/(\s+)/). */
@@ -305,7 +310,7 @@ object VoiceParser {
     return total + current
   }
 
-  private val amountRe = ri("(?:₹|rs\\.?|inr)?\\s*(\\d+(?:,\\d{2,3})*(?:\\.\\d+)?)\\s*(k|thousand|hundred|lakhs?|lacs?|crores?|cr)?\\b\\s*(?:rupees?|rs\\.?|bucks|inr|/-)?")
+  private val amountRe = ri("(?:₹|rs\\.?|inr)?\\s*(\\d+(?:,\\d{2,3})*(?:\\.\\d+)?)\\s*(k|thousand|hundred|lakhs?|lacs?|crores?|cr|hazaa?r|hajar|hazzar|sau)?\\b\\s*(?:rupees?|rupaye|rupay|rs\\.?|bucks|inr|/-)?")
 
   fun findAmount(text: String): Pair<Long, String>? {
     val m = amountRe.find(text) ?: return null
@@ -318,10 +323,10 @@ object VoiceParser {
   }
 
   fun splitPhrases(text: String): List<String> {
-    val coarse = text.split(ri(",(?!\\d)|;|\n|\\.(?!\\d)|\\b(?:and then|then|also|plus|after that)\\b")).map { it.trim() }.filter { it.isNotEmpty() }
+    val coarse = text.split(ri(",(?!\\d)|;|\n|\\.(?!\\d)|\\b(?:and then|then|also|plus|after that|phir|uske baad)\\b")).map { it.trim() }.filter { it.isNotEmpty() }
     val out = mutableListOf<String>()
     for (part in coarse) {
-      val pieces = part.split(ri("\\band\\b")).map { it.trim() }.filter { it.isNotEmpty() }
+      val pieces = part.split(ri("\\b(?:and|aur)\\b")).map { it.trim() }.filter { it.isNotEmpty() }
       if (pieces.count { findAmount(it) != null } < 2) { out.add(part); continue }
       var buffer = ""
       for (p in pieces) {
@@ -341,7 +346,11 @@ object VoiceParser {
   fun findDate(text: String, now: Long): Pair<Long, String>? {
     val lower = text.lowercase()
     Regex("\\b(?:on\\s+)?day before yesterday\\b").find(lower)?.let { return atHour(now - 2 * DAY, 12) to it.value }
-    Regex("\\blast night\\b").find(lower)?.let { return atHour(now - DAY, 21) to it.value }
+    Regex("\\blast night\\b|\\bkal raat\\b").find(lower)?.let { return atHour(now - DAY, 21) to it.value }
+    // Hinglish: parso (day before yesterday), kal (yesterday, in a past-tense sentence), aaj (today).
+    Regex("\\bparso[n]?\\b").find(lower)?.let { return atHour(now - 2 * DAY, 12) to it.value }
+    Regex("\\bkal\\b").find(lower)?.let { return (now - DAY) to it.value }
+    Regex("\\baaj\\b").find(lower)?.let { return now to it.value }
     Regex("\\byesterday(?:\\s+(?:morning|afternoon|evening|night))?\\b").find(lower)?.let { m ->
       val part = m.value.split(Regex("\\s+")).getOrNull(1)
       val hour = mapOf("morning" to 9, "afternoon" to 14, "evening" to 19, "night" to 21)[part]
@@ -372,10 +381,10 @@ object VoiceParser {
     return null
   }
 
-  private val income = ri("\\b(received|receive|earned|salary|credited|refund(?:ed)?|cashback|income|bonus|stipend|got paid|got back)\\b|\\bgot\\b.*\\bfrom\\b")
+  private val income = ri("\\b(received|receive|earned|salary|credited|refund(?:ed)?|cashback|income|bonus|stipend|got paid|got back|mila|mile|aaya|aaye|aayi)\\b|\\bgot\\b.*\\bfrom\\b")
   private val cardBill = ri("\\b(?:paid|pay|cleared|clear)\\b.*\\b(?:credit\\s+)?card\\s+bill\\b|\\bcard\\s+(?:bill\\s+)?payment\\b")
   private val transfer = ri("\\b(?:transfer(?:red)?|moved?|sent|shift(?:ed)?|deposited|withdrew|withdrawn)\\b")
-  private val filler = ri("\\b(?:i|i've|ive|i have|just|spent|spend|paid|pay|bought|buy|for|on|at|to|the|a|an|my|of|got|gave|give|was|is|it|some|from|today|rupees?|rs|bucks|expense|income|transferred|transfer|moved|sent|received|earned|credited|added|add|log|record)\\b")
+  private val filler = ri("\\b(?:i|i've|ive|i have|just|spent|spend|paid|pay|bought|buy|for|on|at|to|the|a|an|my|of|got|gave|give|was|is|it|some|from|today|rupees?|rs|bucks|expense|income|transferred|transfer|moved|sent|received|earned|credited|added|add|log|record|ka|ke|ki|ko|mein|me|pe|par|liye|diya|diye|kiya|kiye|ne|kharcha|kharch|rupaye|rupay|mila|mile)\\b")
   private fun tidy(t: String) = t.replace(Regex("\\s+"), " ").replace(Regex("^[\\s,.\\-–]+|[\\s,.\\-–]+$"), "").trim()
   private fun replaceFirstLiteral(s: String, find: String, with: String) = s.indexOf(find).let { if (it < 0) s else s.substring(0, it) + with + s.substring(it + find.length) }
 

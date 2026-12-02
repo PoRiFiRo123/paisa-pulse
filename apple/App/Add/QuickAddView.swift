@@ -28,6 +28,9 @@ struct QuickAddView: View {
   @State private var rateText = ""
   @State private var detent: PresentationDetent = .large
   @State private var pickingCategory = false
+  /// The category picked automatically from the payee; a category you choose yourself is never replaced.
+  @State private var autoCategory: String?
+  @State private var guessContext: CaptureContext?
   @State private var error: String?
   @State private var tagText: String
   @Query(filter: #Predicate<Txn> { $0.deletedAt == nil }) private var history: [Txn]
@@ -133,8 +136,10 @@ struct QuickAddView: View {
         }
         if request.editing == nil {
           // What the + long-press menu used to offer: add from payment screenshots.
-          ToolbarItem(placement: .topBarLeading) {
-            Button { dismiss(); router.capture = true } label: { Image(systemName: "photo.on.rectangle") }
+          ToolbarItemGroup(placement: .topBarLeading) {
+            Button { dismiss(); router.captureMode = "voice"; router.capture = true } label: { Image(systemName: "mic") }
+              .accessibilityLabel("Say It")
+            Button { dismiss(); router.captureMode = "screenshot"; router.capture = true } label: { Image(systemName: "photo.on.rectangle") }
               .accessibilityLabel("Add from Screenshots")
           }
         }
@@ -239,11 +244,14 @@ struct QuickAddView: View {
         }
       }
       Section {
-        TextField(type == .transfer ? "Note (optional)" : "Payee, e.g. Swiggy", text: $payee)
+        // With no title, the entry is shown with its category's name: the placeholder says so.
+        TextField(type == .transfer ? "Note (optional)"
+                  : (categoryId.flatMap { id in categories.first { $0.id == id }?.name } ?? "Payee, e.g. Swiggy"), text: $payee)
           .textInputAutocapitalization(.words)
           .focused($typing)
           .submitLabel(.done)
           .onSubmit { typing = false }
+          .onChange(of: payee) { autoCategorise() }
         // Payee memory: what you've typed before, with its usual category and account.
         let suggestions = typing && type != .transfer ? PayeeMemory.suggestions(payee, txns: history, type: type) : []
         ForEach(suggestions, id: \.payee) { s in
@@ -360,6 +368,21 @@ struct QuickAddView: View {
     }
     .scrollContentBackground(.hidden)
     .contentMargins(.top, 0, for: .scrollContent)
+  }
+
+  /// As you type the payee, pick the category: what you used for it before, then its name or keywords
+  /// ("Swiggy", "chai", "uber", "rent"). Only fills an empty category or replaces its own earlier guess.
+  private func autoCategorise() {
+    guard type != .transfer, categoryId == nil || categoryId == autoCategory else { return }
+    let name = payee.trimmingCharacters(in: .whitespaces)
+    guard name.count >= 2 else { if categoryId == autoCategory { categoryId = nil }; autoCategory = nil; return }
+    if guessContext == nil {
+      guessContext = CaptureDrafts.context(accounts: accounts, categories: categories, txns: history, defaultAccountId: nil)
+    }
+    guard let ctx = guessContext else { return }
+    let guess = CaptureDrafts.guessCategory(name, payee: name, type: type, ctx: ctx)
+    if guess != categoryId { withAnimation(.quick) { categoryId = guess } }
+    autoCategory = guess
   }
 
   private func chip(_ c: Category, selected: Bool) -> some View {

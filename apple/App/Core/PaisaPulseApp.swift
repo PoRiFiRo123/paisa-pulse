@@ -88,7 +88,8 @@ struct ToastMessage: Identifiable, Equatable {
       let type = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "type" })?.value
       add = AddRequest(type: TxnType(rawValue: type ?? "") ?? .expense)
     } else if url.host == "capture" {
-      captureMode = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "mode" }?.value == "alerts" ? "alerts" : "screenshot"
+      let m = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "mode" }?.value
+      captureMode = m == "alerts" || m == "voice" ? m! : "screenshot"
       capture = true
     } else if url.host == "pi" {
       // paisapulse://pi?host=frame.local:8787&token=… from pi-sideload's setup: connects Install Now.
@@ -110,6 +111,7 @@ struct ToastMessage: Identifiable, Equatable {
       case "loans": .loans
       case "splits": .splits
       case "inbox": .inbox
+      case "ask": .ask(v("q"))
       case "loan": v("id").map { .loan($0) }
       case "account": v("id").map { .account($0) }
       default: nil
@@ -153,7 +155,7 @@ enum QuickActions {
       item("paisapulse://add?type=expense", "Add Expense", "minus.circle"),
       item("paisapulse://add?type=income", "Add Income", "plus.circle"),
       item("paisapulse://capture", "From Screenshots", "photo.on.rectangle"),
-      item("paisapulse://tab/search", "Search", "magnifyingglass"),
+      item("paisapulse://capture?mode=voice", "Say It", "mic"),
     ]
   }
 
@@ -209,5 +211,11 @@ struct PaisaShortcuts: AppShortcutsProvider {
                 shortTitle: "Add Income", systemImageName: "plus.circle")
     AppShortcut(intent: LogBankMessageIntent(), phrases: ["Log a bank message in \(.applicationName)"],
                 shortTitle: "Log Bank Message", systemImageName: "message.badge")
+    AppShortcut(intent: AskPaisaPulseIntent(), phrases: ["Ask \(.applicationName)", "Ask \(.applicationName) a question",
+                                                         "Check my spending in \(.applicationName)"],
+                shortTitle: "Ask", systemImageName: "sparkles")
+    AppShortcut(intent: LogSpokenIntent(), phrases: ["Log in \(.applicationName)", "Log spending with \(.applicationName)",
+                                                     "Add to \(.applicationName)"],
+                shortTitle: "Log Spending", systemImageName: "mic")
   }
 }

@@ -118,6 +118,7 @@ struct InsightsView: View {
     .navigationTitle("Insights")
     .toolbar {
       ToolbarItemGroup(placement: .topBarTrailing) {
+        NavigationLink(value: NavRoute.ask(nil)) { Image(systemName: "sparkles") }.accessibilityLabel("Ask about your money")
         Button { offset -= 1 } label: { Image(systemName: "chevron.left") }.accessibilityLabel("Previous \(kind.noun)")
         Button { offset += 1 } label: { Image(systemName: "chevron.right") }.disabled(offset >= 0).accessibilityLabel("Next \(kind.noun)")
       }

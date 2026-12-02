@@ -62,6 +62,16 @@ import kotlinx.coroutines.launch
   var cardId by remember { mutableStateOf(editing?.cardId) }
   var tagText by remember { mutableStateOf(Tags.text(editing?.tags)) }
   var payeePicked by remember { mutableStateOf(editing != null) }
+  // The category picked automatically from the payee; a category you choose yourself is never replaced. Same as iPhone.
+  var autoCategory by remember { mutableStateOf<String?>(null) }
+  val guessContext = remember(db.categories, db.accounts) { CaptureDrafts.context(db, null) }
+  fun autoCategorise(text: String) {
+    if (type == TxnType.Transfer || !(categoryId == null || categoryId == autoCategory)) return
+    val name = text.trim()
+    if (name.length < 2) { if (categoryId == autoCategory) categoryId = null; autoCategory = null; return }
+    val guess = CaptureDrafts.guessCategory(name, name, if (type == TxnType.Income) "income" else "expense", guessContext)
+    categoryId = guess; autoCategory = guess
+  }
   val base = Money.base
   var currency by remember { mutableStateOf(editing?.currency ?: base) }
   var rate by remember { mutableStateOf(editing?.let { e -> e.originalAmount?.takeIf { e.currency != null && e.currency != base }?.let { e.amount.toDouble() / it } }) }
@@ -192,7 +202,9 @@ import kotlinx.coroutines.launch
           }
         }
         group {
-          FieldRow(payee, { payee = it; payeePicked = false }, if (type == TxnType.Transfer) "Note (optional)" else "Payee, e.g. Swiggy")
+          // With no title, the entry is shown with its category's name: the placeholder says so.
+          FieldRow(payee, { payee = it; payeePicked = false; autoCategorise(it) }, if (type == TxnType.Transfer) "Note (optional)"
+            else categoryId?.let { id -> db.categories.firstOrNull { it.id == id }?.name } ?: "Payee, e.g. Swiggy")
           // Payee memory: what you've typed before, with its usual category and account.
           val suggestions = if (!payeePicked && type != TxnType.Transfer) PayeeMemory.suggestions(payee, db.transactions, type) else emptyList()
           suggestions.forEach { sg ->

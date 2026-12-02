@@ -76,16 +76,16 @@ enum CaptureDrafts {
   }
 
   private static let spoken: [(Rx, String)] = [
-    (Rx("\\b(lunch|dinner|breakfast|brunch|snacks?|chai|tea|coffee|juice|food|meal|biryani|pizza|burger|dosa|idli|samosa|momos?|restaurant|cafe|canteen|tiffin|swiggy|zomato)\\b"), "Food & Dining"),
-    (Rx("\\b(groceries|grocery|vegetables?|veggies|sabzi|fruits?|milk|eggs|bread|atta|rice|dal|kirana|ration)\\b"), "Groceries"),
+    (Rx("\\b(lunch|dinner|breakfast|brunch|snacks?|chai|tea|coffee|juice|food|meal|biryani|pizza|burger|dosa|idli|samosa|momos?|restaurant|cafe|canteen|tiffin|swiggy|zomato|khana|nashta|chaat|thali|paratha|chai pani)\\b"), "Food & Dining"),
+    (Rx("\\b(groceries|grocery|vegetables?|veggies|sabzi|fruits?|milk|eggs|bread|atta|rice|dal|kirana|ration|doodh|anda|ande|sabji|bazaar)\\b"), "Groceries"),
     (Rx("\\b(petrol|diesel|fuel|cng)\\b"), "Fuel"),
-    (Rx("\\b(auto|rickshaw|cab|taxi|uber|ola|rapido|metro|bus|train ticket|local train|toll|parking|fastag)\\b"), "Metro/Auto/Cab"),
+    (Rx("\\b(auto|rickshaw|cab|taxi|uber|ola|rapido|metro|bus|train ticket|local train|toll|parking|fastag|kiraya bhada)\\b"), "Metro/Auto/Cab"),
     (Rx("\\b(rent)\\b"), "Rent"),
     (Rx("\\b(electricity|power bill|light bill)\\b"), "Electricity"),
     (Rx("\\b(recharge|mobile bill|phone bill|wifi|internet|broadband)\\b"), "Mobile/Internet"),
-    (Rx("\\b(medicines?|medical|doctor|pharmacy|hospital|clinic|tablets?|chemist)\\b"), "Health"),
+    (Rx("\\b(medicines?|medical|doctor|pharmacy|hospital|clinic|tablets?|chemist|dawai|dawa|dawaai)\\b"), "Health"),
     (Rx("\\b(movie|movies|cinema|concert|game|netflix)\\b"), "Entertainment"),
-    (Rx("\\b(clothes|shirt|shoes|jeans|dress|kurta|shopping|amazon|flipkart|myntra)\\b"), "Shopping"),
+    (Rx("\\b(clothes|shirt|shoes|jeans|dress|kurta|shopping|amazon|flipkart|myntra|kapde|kapda)\\b"), "Shopping"),
     (Rx("\\b(flight|hotel|trip|travel|holiday)\\b"), "Travel"),
     (Rx("\\b(haircut|salon|spa|gym|parlour)\\b"), "Personal Care"),
     (Rx("\\b(gift|donation|temple|church|mosque|gurudwara)\\b"), "Gifts & Donations"),
@@ -96,6 +96,9 @@ enum CaptureDrafts {
     (Rx("\\b(cashback)\\b"), "Cashback"),
     (Rx("\\b(interest)\\b"), "Interest"),
   ]
+
+  /// The category name a spoken or typed phrase points to ("chai" → Food & Dining), if any.
+  static func spokenCategory(_ text: String) -> String? { spoken.first { $0.0.test(text) }?.1 }
 
   static func guessCategory(_ text: String, payee: String?, type: TxnType, ctx: CaptureContext) -> String? {
     if type == .transfer { return nil }

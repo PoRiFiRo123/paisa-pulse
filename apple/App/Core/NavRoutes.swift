@@ -20,6 +20,8 @@ enum NavRoute: Hashable {
   case budgets
   case inbox
   case calendar
+  /// Ask about your money, optionally with a question already asked.
+  case ask(String?)
   case archivedTrips
   /// Link a friend to their Paisa Pulse account (or sign in first).
   case linkFriend(String)
@@ -55,6 +57,7 @@ struct NavRouteView: View {
     case .budgets: BudgetsView()
     case .inbox: InboxView()
     case .calendar: CalendarView()
+    case .ask(let q): AskView(initial: q)
     case .archivedTrips: ArchivedTripsView()
     case .linkFriend(let id): LinkFriendByID(id: id)
     case .recap(let o): RecapView(offset: o)

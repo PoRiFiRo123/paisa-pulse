@@ -45,6 +45,7 @@ import kotlin.math.sqrt
   val cats = Ledger.byCategory(db.transactions, range, l.categories)
   val days = maxOf(1L, java.time.temporal.ChronoUnit.DAYS.between(range.start.toDate(), minOf(range.end, now()).toDate()))
   PScreen("Insights", back = true, actions = {
+    GlassIcon("sparkles", "Ask about your money") { Ui.push(Route.Ask()) }
     GlassIcon("chevron.left", "Previous ${kind.noun}") { offset-- }
     GlassIcon("chevron.right", "Next ${kind.noun}", tint = if (offset < 0) C.accent else C.tertiary) { if (offset < 0) offset++ }
   }) {

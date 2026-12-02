@@ -99,6 +99,7 @@ struct SettingsView: View {
 
       Section("See") {
         NavigationLink(value: NavRoute.planning) { row("Planning", "airplane", "#2563EB") }
+        NavigationLink(value: NavRoute.ask(nil)) { row("Ask", "sparkles", "#5E5CE6") }
         NavigationLink(value: NavRoute.insights("month")) { row("Insights", "chart.bar.xaxis", "#AF52DE") }
         NavigationLink(value: NavRoute.calendar) { row("Calendar", "calendar", "#FF2D55") }
         NavigationLink { NetWorthView() } label: { row("Net Worth", "chart.line.uptrend.xyaxis", "#34C759") }
@@ -134,7 +135,7 @@ struct SettingsView: View {
 
       Section {
         NavigationLink { ImportView() } label: { row("Import Statement", "doc.text.viewfinder", "#007AFF") }
-        Button { router.capture = true } label: { row("Add from Screenshots", "photo.on.rectangle", "#AF52DE") }
+        Button { router.captureMode = "screenshot"; router.capture = true } label: { row("Add from Screenshots", "photo.on.rectangle", "#AF52DE") }
         NavigationLink { BackupView() } label: { row("Backup & Restore", "externaldrive.fill", "#5E5CE6") }
         NavigationLink { CleanupView() } label: { row("Clean Up Data", "trash.fill", "#8E8E93") }
         Button {
