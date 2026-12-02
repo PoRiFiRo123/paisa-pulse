@@ -40,6 +40,7 @@ import java.util.Locale
   val homeCtx = androidx.compose.ui.platform.LocalContext.current
   LaunchedEffect(Unit) { com.paisapulse.app.work.AlertQueue.refresh(homeCtx) }
   PScreen(title, leading = { GlassIcon("calendar", "Calendar") { Ui.push(Route.Calendar) } }, actions = {
+    GlassIcon("mic.fill", "Say It") { Haptics.soft(view); Ui.push(Route.Capture("voice")) }
     GlassIcon(if (Prefs.hideAmounts) "eye.slash" else "eye", if (Prefs.hideAmounts) "Show Amounts" else "Hide Amounts") {
       Haptics.soft(view); Prefs.set("hideAmounts", !Prefs.hideAmounts)
     }

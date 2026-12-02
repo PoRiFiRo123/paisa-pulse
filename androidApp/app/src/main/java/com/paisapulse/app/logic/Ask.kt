@@ -45,6 +45,10 @@ object Ask {
   private val months = listOf("january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december")
 
   /** Examples shown under the question box. */
+  /** For the Say It mic: a question rather than entries to add. */
+  fun looksLikeQuestion(text: String) =
+    Regex("^\\s*(?:how|what|what's|whats|who|which|when|where|am i|do i|did i|have i|is my|are my|show me|tell me|kitna|kitne|kitni|kya|kaun|kab)\\b|\\?\\s*$", RegexOption.IGNORE_CASE).containsMatchIn(text)
+
   val examples = listOf("How much did I spend on food this month?", "Biggest expense last week", "Swiggy kitna kharcha is mahine",
     "Am I over budget?", "Who owes me money?", "How much do I have in Axis?")
 
