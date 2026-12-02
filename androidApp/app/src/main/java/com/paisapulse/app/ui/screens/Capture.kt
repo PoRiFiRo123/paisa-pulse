@@ -38,6 +38,7 @@ import kotlin.coroutines.resume
   val db by Store.db.collectAsState()
   val l = remember(db) { Lookups(db) }
   var drafts by remember { mutableStateOf(listOf<CaptureDraft>()) }
+  var people by remember { mutableStateOf(listOf<VoicePeople.Draft>()) }
   var skipped by remember { mutableStateOf(listOf<String>()) }
   var unread by remember { mutableIntStateOf(0) }
   var reading by remember { mutableStateOf(false) }
@@ -83,8 +84,11 @@ import kotlin.coroutines.resume
   }
   fun parseSentence(text: String) {
     if (text.isBlank()) return
-    val (d, s) = VoiceParser.parse(text, context())
-    drafts = drafts + d.map { it.copy(key = "voice-${drafts.size}-${it.key}-${now()}") }; skipped = s; sentence = ""
+    val r = VoicePeople.parseAll(text, context(), VoicePeople.People.of(Store.value))
+    val stamp = now()
+    drafts = drafts + r.drafts.map { it.copy(key = "voice-${drafts.size}-${it.key}-$stamp") }
+    people = people + r.people.map { it.copy(key = "${it.key}-${people.size}-$stamp") }
+    skipped = r.skipped; sentence = ""
   }
   val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
     if (r.resultCode == Activity.RESULT_OK) r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { parseSentence(it) }
@@ -97,6 +101,8 @@ import kotlin.coroutines.resume
       .putExtra(RecognizerIntent.EXTRA_PROMPT, "Say it like: 250 lunch, 80 auto and 40 chai")
     runCatching { speech.launch(i) }.onFailure { Ui.show("Speech isn't available on this phone. Type it instead.") }
   }
+  // Opened from a shortcut, the tile, the widget or the + menu: start listening straight away.
+  LaunchedEffect(Unit) { if (voice && drafts.isEmpty() && people.isEmpty()) listen() }
   fun commit() {
     val add = drafts.filter { it.include && it.accountId != null }.map { d ->
       Txn(type = d.type, amount = d.amount, accountId = d.accountId!!, toAccountId = if (d.type == "transfer") d.toAccountId else null,
@@ -105,20 +111,26 @@ import kotlin.coroutines.resume
         paymentMethod = if (voice || d.type == "transfer") null else if (alerts) (PaymentMethod.fromText(d.source)?.id ?: "upi") else "upi")
     }
     val ids = add.map { it.id }.toSet()
-    Store.update { it.copy(transactions = it.transactions + add) }
+    val before = Store.value
+    val social = people.filter { it.include && it.amount > 0 }
+    Store.update { VoicePeople.apply(it.copy(transactions = it.transactions + add), social) }
     if (alerts) com.paisapulse.app.work.AlertQueue.save(ctx, emptyList()) // everything shown has been reviewed
     Services.refreshWidget()
     Ui.pop()
-    Ui.show("Added ${add.size}") { Store.update { d -> d.copy(transactions = d.transactions.map { if (it.id in ids) it.copy(deletedAt = now()) else it }) }; Services.refreshWidget() }
+    if (social.any { it.kind == VoicePeople.Kind.Lent || it.kind == VoicePeople.Kind.Borrowed || it.kind == VoicePeople.Kind.LoanRepay }) Services.refreshNotifications()
+    Ui.show("Added ${add.size + social.size}") {
+      Store.update { d -> VoicePeople.undo(d.copy(transactions = d.transactions.map { if (it.id in ids) it.copy(deletedAt = now()) else it }), before) }
+      Services.refreshWidget()
+    }
   }
-  val count = drafts.count { it.include && it.accountId != null }
+  val count = drafts.count { it.include && it.accountId != null } + people.count { it.include && it.amount > 0 }
 
   PScreen(if (voice) "Say It" else if (alerts) "Bank Messages" else "From Screenshots", back = true, actions = {
     Text("Add $count", style = T.body.copy(fontWeight = FontWeight.SemiBold), color = if (count == 0) C.tertiary else C.accent,
       modifier = Modifier.glass(CircleShape).combinedClickableCompat({ if (count > 0) commit() }, {}).padding(horizontal = 16.dp, vertical = 11.dp))
   }) {
     if (voice) {
-      group(footer = "Amounts, dates (yesterday, last monday), accounts (from axis, in cash) and payees (to Rahul, at DMart). Heard on this phone when it can.") {
+      group(footer = "Amounts, dates (yesterday, kal), accounts (from axis, in cash), payees (to Rahul, at DMart), splits (dinner 1200 split with Ashwin and Ravi), Lent & Borrowed (lent Ravi 500, Ravi returned 300) and settle-ups (settled up with Ashwin). Heard on this phone when it can.") {
         Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
           Box(Modifier.size(84.dp).clip(CircleShape).background(C.accent).combinedClickableCompat({ listen() }, {}), contentAlignment = Alignment.Center) {
             androidx.compose.material3.Icon(Sym.of("mic.fill"), "Speak", tint = Color.White, modifier = Modifier.size(38.dp))
@@ -131,6 +143,14 @@ import kotlin.coroutines.resume
               modifier = Modifier.combinedClickableCompat({ parseSentence(sentence) }, {}).padding(8.dp))
           }
         }
+      }
+      group(footer = "Also: Quick Settings tile \"Say It\" (edit your tiles), the 🎤 on the home-screen widget, or long-press the app icon.") {
+        PRow("Add Say It to Home Screen", titleColor = C.accent, leading = { Icon2("mic.fill") }, onClick = {
+          val sc = androidx.core.content.pm.ShortcutInfoCompat.Builder(ctx, "say-it-pinned").setShortLabel("Say It")
+            .setIcon(androidx.core.graphics.drawable.IconCompat.createWithResource(ctx, android.R.drawable.ic_btn_speak_now))
+            .setIntent(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("paisapulse://capture?mode=voice"), ctx, com.paisapulse.app.MainActivity::class.java)).build()
+          if (!androidx.core.content.pm.ShortcutManagerCompat.requestPinShortcut(ctx, sc, null)) Ui.show("Your launcher doesn't allow adding shortcuts")
+        })
       }
       if (skipped.isNotEmpty()) item { Text("Didn't catch an amount in: ${skipped.joinToString(", ")}", style = T.footnote, color = C.secondary, modifier = Modifier.padding(horizontal = 32.dp)) }
     } else if (alerts) {
@@ -145,11 +165,50 @@ import kotlin.coroutines.resume
       }
       if (drafts.isEmpty() && !reading) item { EmptyHint("Snap it, log it", "camera.fill", "Take a screenshot after you pay, then pick it here. Amount, payee, date and account are filled in.") }
     }
+    if (people.isNotEmpty()) group("With people") {
+      people.forEachIndexed { i, d ->
+        if (i > 0) Divider(52.dp)
+        PeopleCard(d, db, l) { n -> people = people.map { if (it.key == d.key) n else it } }
+      }
+    }
     if (drafts.isNotEmpty()) group {
       drafts.forEachIndexed { i, d ->
         if (i > 0) Divider(52.dp)
         DraftCard(d, db, l) { n -> drafts = drafts.map { if (it.key == d.key) n else it } }
       }
+    }
+  }
+}
+
+@Composable private fun PeopleCard(d: VoicePeople.Draft, db: Db, l: Lookups, onChange: (VoicePeople.Draft) -> Unit) {
+  var accMenu by remember { mutableStateOf(false) }
+  val movesMoney = (d.kind == VoicePeople.Kind.Split && d.payer == null) || d.kind == VoicePeople.Kind.Lent || d.kind == VoicePeople.Kind.Borrowed ||
+    d.kind == VoicePeople.Kind.LoanRepay || (d.kind == VoicePeople.Kind.Settle && d.paid)
+  Row(Modifier.fillMaxWidth().alpha(if (d.include) 1f else 0.6f).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.Top) {
+    androidx.compose.material3.Icon(Sym.of(if (d.include) "checkmark.circle.fill" else "circle"), null, tint = if (d.include) C.accent else C.tertiary,
+      modifier = Modifier.size(24.dp).combinedClickableCompat({ onChange(d.copy(include = !d.include)) }, {}))
+    Spacer(Modifier.width(12.dp))
+    Column(Modifier.weight(1f)) {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) {
+          if (d.kind == VoicePeople.Kind.Split || d.kind == VoicePeople.Kind.Owe) FieldRow(d.title ?: "", { onChange(d.copy(title = it.ifEmpty { null })) }, "What for", modifier = Modifier.padding(0.dp))
+          else Text(VoicePeople.describe(d, db.friends), style = T.body, color = C.label)
+        }
+        Text(Money.format(d.amount), style = T.amount(17), color = if (d.direction > 0) C.income else C.label)
+      }
+      if (d.kind == VoicePeople.Kind.Split || d.kind == VoicePeople.Kind.Owe) Text(VoicePeople.describe(d, db.friends), style = T.caption, color = C.secondary, modifier = Modifier.padding(top = 2.dp))
+      Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+        Text(java.time.Instant.ofEpochMilli(d.occurredAt).atZone(zone).format(java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.ENGLISH)), style = T.caption, color = C.secondary)
+        if (movesMoney) Box {
+          Text(d.accountId?.let { l.accounts[it]?.name } ?: "Account", style = T.caption.copy(fontWeight = FontWeight.Medium), color = C.accent,
+            modifier = Modifier.combinedClickableCompat({ accMenu = true }, {}))
+          DropdownMenu(accMenu, { accMenu = false }, modifier = Modifier.background(C.card)) {
+            db.accounts.filter { it.archivedAt == null }.forEach { a -> DropdownMenuItem({ Text(a.name, style = T.body) }, { accMenu = false; onChange(d.copy(accountId = a.id)) }) }
+          }
+        }
+        if (d.people.any { it.startsWith("new:") }) Text("New person", style = T.caption, color = C.secondary)
+      }
+      d.warning?.let { Text("⚠ $it", style = T.caption, color = Color(0xFFFF9500), modifier = Modifier.padding(top = 2.dp)) }
     }
   }
 }

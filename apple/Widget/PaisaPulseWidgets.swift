@@ -8,6 +8,7 @@ struct PaisaPulseWidgets: WidgetBundle {
     SpendingWidget()
     if #available(iOS 18.0, *) {
       AddExpenseControl()
+      SayItControl()
     }
   }
 }
@@ -154,5 +155,19 @@ struct AddExpenseControl: ControlWidget {
     }
     .displayName("Add Expense")
     .description("Log an expense from Control Center or the Action Button.")
+  }
+}
+
+/// "Say It": put it on the Action Button (Settings › Action Button › Controls), in Control Center or on the Lock Screen.
+@available(iOS 18.0, *)
+struct SayItControl: ControlWidget {
+  var body: some ControlWidgetConfiguration {
+    StaticControlConfiguration(kind: "com.paisapulse.app.sayit") {
+      ControlWidgetButton(action: OpenSayItIntent()) {
+        Label("Say It", systemImage: "mic.fill")
+      }
+    }
+    .displayName("Say It")
+    .description("Say what you spent, split or lent. Opens Paisa Pulse listening.")
   }
 }

@@ -4,6 +4,8 @@ Newest first. Every push to `main` becomes a GitHub Release `build-<number>` wit
 `PaisaPulse.apk` (Android) and `PaisaPulse.ipa` (iPhone, free Apple ID). See [docs/INSTALL.md](docs/INSTALL.md).
 
 ## [Unreleased]
+- Voice understands splits, Lent & Borrowed, paying back and settling up ("dinner 1200 split with Ashwin and Ravi", "lent Ravi 500", "settled up with Ashwin"), reviewed before saving.
+- Say It shortcuts: Action Button / Control Center / Lock Screen control and "Hey Siri, say it in Paisa Pulse" on iPhone; Quick Settings tile, widget mic and home-screen shortcut on Android.
 - Ask about your money (typed or spoken, English + Hinglish), answered on the phone; Apple Intelligence helps with unusual wording on iPhone; Siri "Ask Paisa Pulse" and "Log in Paisa Pulse".
 - Voice entry ("Say It") on iPhone; Hinglish amounts, dates and categories on both apps.
 - Quick Add picks the category as you type the title.
