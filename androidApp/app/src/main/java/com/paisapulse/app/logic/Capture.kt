@@ -123,8 +123,8 @@ object ScreenshotParser {
     val money = ri("(?:₹|rs\\.?|inr|amount\\s*(?:paid|sent|received)?\\s*:?\\s*₹?)\\s*([\\d,]+(?:\\.\\d{1,2})?)\\b")
     for (line in lines) { if (idLine.containsMatchIn(line) || otherAmount.containsMatchIn(line)) continue; money.find(line)?.let { m -> paise(m.groupValues[1])?.let { return it } } }
     // OCR often reads the ₹ sign as Z, %, ?, a dot or 2 on a line of its own amount ("Z349", "% 1,245.00", "·1,000" from CRED).
-    // A leading + or − ("+₹51,020.23" on CRED's received screen) is allowed before the misread sign or the bare number.
-    for (line in lines) ri("^[+−-]?\\s?[z%?·•*~₴₸₺]\\s?(\\d[\\d,]*(?:\\.\\d{1,2})?)$").find(line)?.let { m -> paise(m.groupValues[1])?.let { return it } }
+    // ₹ is often read as z, %, ?, R or F. A leading + or − ("+₹51,020.23" on CRED's received screen, read as "+R51,020.23") is allowed too.
+    for (line in lines) ri("^[+−-]?\\s?[z%?·•*~₴₸₺rRfF]\\s?(\\d[\\d,]*(?:\\.\\d{1,2})?)$").find(line)?.let { m -> paise(m.groupValues[1])?.let { return it } }
     for (line in lines) {
       val m = Regex("^[+−-]?\\s?([\\d,]{1,9}(?:\\.\\d{2})?)$").find(line) ?: continue
       if (!Regex("^\\d{10,}$").matches(m.groupValues[1].replace(",", ""))) paise(m.groupValues[1])?.let { return it }
@@ -204,9 +204,9 @@ object ScreenshotParser {
     !ri("\\b(today|yesterday|payment|paid|bank|account|balance|amount|status|cred)\\b").containsMatchIn(s)
 
   private fun accountFrom(lines: List<String>, ctx: CaptureContext): CaptureAccount? {
-    val own = lines.filter { ri("(debited|credited|from|account|a/c|bank|xx|\\*{2,}|•{2,})").containsMatchIn(it) }
+    val own = lines.filter { ri("(debited|credited|from|account|a/c|bank|xx|\\*{2,}|[•·.*]{2,}\\s*\\d{4})").containsMatchIn(it) }
     for (line in own) {
-      val last4 = ri("(?:x{2,}|\\*{2,}|•{2,}|\\.{2,}|a/c\\s*(?:no\\.?)?\\s*|ending\\s*(?:in|with)?\\s*)\\s*(\\d{4})\\b").find(line)?.groupValues?.get(1)
+      val last4 = ri("(?:[x*•·.]{2,}|a/c\\s*(?:no\\.?)?\\s*|ending\\s*(?:in|with)?\\s*)\\s*(\\d{4})\\b").find(line)?.groupValues?.get(1)
       if (last4 != null) ctx.accounts.firstOrNull { it.last4 == last4 }?.let { return it }
     }
     for (line in own) CaptureDrafts.findAccount(line, ctx.accounts)?.let { return it.first }
