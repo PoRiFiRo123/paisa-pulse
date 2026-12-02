@@ -211,6 +211,8 @@ struct PaisaShortcuts: AppShortcutsProvider {
                 shortTitle: "Add Income", systemImageName: "plus.circle")
     AppShortcut(intent: LogBankMessageIntent(), phrases: ["Log a bank message in \(.applicationName)"],
                 shortTitle: "Log Bank Message", systemImageName: "message.badge")
+    AppShortcut(intent: OpenSayItIntent(), phrases: ["Say it in \(.applicationName)", "Open \(.applicationName) voice", "Talk to \(.applicationName)"],
+                shortTitle: "Say It", systemImageName: "mic.fill")
     AppShortcut(intent: AskPaisaPulseIntent(), phrases: ["Ask \(.applicationName)", "Ask \(.applicationName) a question",
                                                          "Check my spending in \(.applicationName)"],
                 shortTitle: "Ask", systemImageName: "sparkles")

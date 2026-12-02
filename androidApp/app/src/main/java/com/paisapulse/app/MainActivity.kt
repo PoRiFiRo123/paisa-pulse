@@ -42,10 +42,10 @@ class MainActivity : FragmentActivity() {
       .setShortLabel(label).setIcon(androidx.core.graphics.drawable.IconCompat.createWithResource(this, icon))
       .setIntent(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(uri), this, MainActivity::class.java)).build()
     androidx.core.content.pm.ShortcutManagerCompat.setDynamicShortcuts(this, listOf(
+      sc("voice", "Say It", "paisapulse://capture?mode=voice", android.R.drawable.ic_btn_speak_now),
       sc("expense", "Add Expense", "paisapulse://add?type=expense", android.R.drawable.ic_menu_add),
       sc("income", "Add Income", "paisapulse://add?type=income", android.R.drawable.ic_input_add),
       sc("screenshot", "From Screenshots", "paisapulse://capture?mode=screenshot", android.R.drawable.ic_menu_gallery),
-      sc("voice", "Say It", "paisapulse://capture?mode=voice", android.R.drawable.ic_btn_speak_now),
     ))
   }
 

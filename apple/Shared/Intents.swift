@@ -28,6 +28,19 @@ struct OpenAddIncomeIntent: AppIntent {
   }
 }
 
+/// Opens voice entry already listening. For the Action Button, Control Center, the Lock Screen and "Hey Siri, say it in Paisa Pulse".
+@available(iOS 18.0, *)
+struct OpenSayItIntent: AppIntent {
+  static let title: LocalizedStringResource = "Say It"
+  static let description = IntentDescription("Opens Paisa Pulse listening, so you can say what you spent, split or lent.")
+  static let openAppWhenRun = true
+
+  @MainActor func perform() async throws -> some IntentResult {
+    PendingRoute.open("paisapulse://capture?mode=voice")
+    return .result()
+  }
+}
+
 /// A route for the app to open, from an intent. Posted now (app running) and kept until handled (cold launch).
 enum PendingRoute {
   static let notification = Notification.Name("PaisaQuickAction")

@@ -12,12 +12,17 @@ struct CaptureView: View {
   @Query(sort: \Account.sortOrder) private var accounts: [Account]
   @Query(sort: \Category.sortOrder) private var categories: [Category]
   @Query(filter: #Predicate<Txn> { $0.deletedAt == nil }) private var txns: [Txn]
+  @Query(sort: \Friend.name) private var friends: [Friend]
+  @Query private var entries: [SplitEntry]
+  @Query private var loans: [Loan]
+  @Query private var loanPayments: [LoanPayment]
   @Environment(\.modelContext) private var context
   @Environment(Router.self) private var router
   @Environment(\.dismiss) private var dismiss
   @AppStorage(PrefKey.lastAccountId, store: AppGroup.defaults) private var lastAccountId = ""
   @State private var items: [PhotosPickerItem] = []
   @State private var drafts: [CaptureDraft] = []
+  @State private var people: [VoicePeople.Draft] = []
   @State private var unread = 0
   @State private var reading = false
   @State private var speech = SpeechListener()
@@ -44,7 +49,7 @@ struct CaptureView: View {
           .listRowBackground(Color.clear)
         } footer: {
           Text(speech.error ?? (unread > 0 ? "Couldn't find an amount in \(unread) part\(unread == 1 ? "" : "s"). Say it like \"250 lunch\"."
-               : "Several at once, in English or Hinglish: amounts, \"yesterday\" or \"kal\", accounts (\"from Axis\"), people (\"to Rahul\"). " +
+               : "Several at once, in English or Hinglish: amounts, \"yesterday\" or \"kal\", accounts (\"from Axis\"), payees (\"to Rahul\"), splits (\"dinner 1200 split with Ashwin and Ravi\"), Lent & Borrowed (\"lent Ravi 500\", \"Ravi returned 300\") and settle-ups (\"settled up with Ashwin\"). " +
                  (speech.onDevice ? "Speech is recognised on this phone." : "")))
         }
         .onChange(of: speech.text) { _, t in if speech.listening { spoken = t } }
@@ -69,6 +74,13 @@ struct CaptureView: View {
                   message: "Take a screenshot after you pay, then pick it here. Amount, payee, date and account are filled in.")
       }
       }
+      if !people.isEmpty {
+        Section("With People") {
+          ForEach($people) { $d in
+            PeopleDraftRow(draft: $d, friends: friends, accounts: accounts.filter { $0.archivedAt == nil && $0.id != LoanMoney.accountId }, lookups: lookups)
+          }
+        }
+      }
       ForEach($drafts) { $d in DraftRow(draft: $d, lookups: lookups, accounts: accounts.filter { $0.archivedAt == nil }, categories: categories) }
     }
     .navigationTitle(mode == "alerts" ? "Bank Messages" : mode == "voice" ? "Say It" : "From Screenshots")
@@ -82,7 +94,7 @@ struct CaptureView: View {
     .onDisappear { speech.stop() }
     .toolbar {
       ToolbarItem(placement: .confirmationAction) {
-        let n = drafts.filter { $0.include && $0.accountId != nil }.count
+        let n = drafts.filter { $0.include && $0.accountId != nil }.count + people.filter { $0.include && $0.amount > 0 }.count
         Button("Add \(n)") { commit() }.fontWeight(.semibold).disabled(n == 0)
       }
     }
@@ -98,8 +110,8 @@ struct CaptureView: View {
     guard !said.isEmpty else { return }
     let ctx = CaptureDrafts.context(accounts: accounts, categories: categories, txns: Array(txns),
                                     defaultAccountId: lastAccountId.isEmpty ? nil : lastAccountId)
-    let parsed = VoiceParser.parse(said, ctx: ctx)
-    withAnimation(.quick) { drafts = parsed.drafts }
+    let parsed = VoicePeople.parseAll(said, ctx: ctx, data: VoicePeople.People(friends: friends, entries: entries, loans: loans, payments: loanPayments))
+    withAnimation(.quick) { drafts = parsed.drafts; people = parsed.people }
     unread = parsed.skipped.count
   }
 
@@ -151,14 +163,66 @@ struct CaptureView: View {
       added.append(t)
     }
     try? context.save()
+    let social = VoicePeople.apply(people, context: context)
     if mode == "alerts" { PendingAlerts.save([]) } // everything shown has been reviewed
     WidgetRefresh.now()
+    if !social.loans.isEmpty || !social.payments.isEmpty { Notifier.refresh(context) }
     dismiss()
-    router.show("Added \(added.count)") {
+    router.show("Added \(added.count + social.count)") {
       added.forEach { $0.deletedAt = .now }
       try? context.save()
+      VoicePeople.undo(social, context: context)
       WidgetRefresh.now()
     }
+  }
+}
+
+/// A spoken split, Lent & Borrowed entry, settle-up or IOU to check before adding (same as Android's PeopleCard).
+struct PeopleDraftRow: View {
+  @Binding var draft: VoicePeople.Draft
+  let friends: [Friend]
+  let accounts: [Account]
+  let lookups: Lookups
+
+  var body: some View {
+    HStack(alignment: .top, spacing: 12) {
+      Button { draft.include.toggle() } label: {
+        Image(systemName: draft.include ? "checkmark.circle.fill" : "circle").font(.title3)
+          .foregroundStyle(draft.include ? Color.accentColor : Color.secondary)
+      }
+      .buttonStyle(.plain)
+      VStack(alignment: .leading, spacing: 4) {
+        HStack {
+          if draft.kind == .split || draft.kind == .owe {
+            TextField("What for", text: Binding(get: { draft.title ?? "" }, set: { draft.title = $0.isEmpty ? nil : $0 }))
+          } else {
+            Text(VoicePeople.describe(draft, friends))
+          }
+          Spacer()
+          Text(Money.format(draft.amount)).font(.body.monospacedDigit()).foregroundStyle(draft.direction > 0 ? Color.income : .primary)
+        }
+        if draft.kind == .split || draft.kind == .owe {
+          Text(VoicePeople.describe(draft, friends)).font(.caption).foregroundStyle(.secondary)
+        }
+        HStack(spacing: 12) {
+          Text(draft.occurredAt, format: .dateTime.day().month()).font(.caption).foregroundStyle(.secondary)
+          if draft.movesMoney {
+            Menu {
+              ForEach(accounts) { a in Button(a.name) { draft.accountId = a.id } }
+            } label: {
+              Text(draft.accountId.flatMap { lookups.accounts[$0]?.name } ?? "Account").font(.caption.weight(.medium))
+            }
+          }
+          if draft.people.contains(where: { $0.hasPrefix("new:") }) {
+            Text("New person").font(.caption).foregroundStyle(.secondary)
+          }
+        }
+        if let w = draft.warning {
+          Label(w, systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(.orange)
+        }
+      }
+    }
+    .opacity(draft.include ? 1 : 0.6)
   }
 }
 

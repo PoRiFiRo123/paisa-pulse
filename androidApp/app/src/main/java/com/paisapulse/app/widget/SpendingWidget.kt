@@ -35,6 +35,7 @@ class SpendingWidget : GlanceAppWidget() {
     val budget = d.budgets.firstOrNull { it.categoryId == null && it.period != "weekly" }?.amount
     val hidden = Prefs.hideAmounts
     val add = Intent(Intent.ACTION_VIEW, Uri.parse("paisapulse://add?type=expense"), context, MainActivity::class.java)
+    val say = Intent(Intent.ACTION_VIEW, Uri.parse("paisapulse://capture?mode=voice"), context, MainActivity::class.java)
     provideContent {
       Column(GlanceModifier.fillMaxSize().background(Color(0xFFF2F2F7)).cornerRadius(22.dp).padding(14.dp).clickable(actionStartActivity(add))) {
         Text("This month", style = TextStyle(color = ColorProvider(Color(0xFF8A8A8E)), fontSize = 12.sp))
@@ -47,6 +48,10 @@ class SpendingWidget : GlanceAppWidget() {
             style = TextStyle(color = ColorProvider(if (left < 0) Color(0xFFE5484D) else Color(0xFF8A8A8E)), fontSize = 11.sp))
         }
         Row(GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+          Box(GlanceModifier.background(Color(0xFFE5E5EA)).cornerRadius(16.dp).padding(horizontal = 12.dp, vertical = 6.dp).clickable(actionStartActivity(say))) {
+            Text("🎤 Say", style = TextStyle(color = ColorProvider(Color(0xFF5E5CE6)), fontSize = 13.sp, fontWeight = FontWeight.Medium))
+          }
+          Spacer(GlanceModifier.width(6.dp))
           Box(GlanceModifier.background(Color(0xFF5E5CE6)).cornerRadius(16.dp).padding(horizontal = 12.dp, vertical = 6.dp)) {
             Text("+ Add", style = TextStyle(color = ColorProvider(Color.White), fontSize = 13.sp, fontWeight = FontWeight.Medium))
           }
