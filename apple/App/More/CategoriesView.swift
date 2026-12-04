@@ -152,6 +152,7 @@ struct BudgetsView: View {
   @Query(filter: #Predicate<Txn> { $0.deletedAt == nil }) private var txns: [Txn]
   @Query private var accounts: [Account]
   @Query(sort: \Category.sortOrder) private var categories: [Category]
+  @Query private var rules: [RecurringRule]
   @Environment(\.modelContext) private var context
   @AppStorage(PrefKey.monthStartDay, store: AppGroup.defaults) private var monthStartDay = 1
   @AppStorage(PrefKey.weekStartDay, store: AppGroup.defaults) private var weekStartDay = 2
@@ -160,16 +161,18 @@ struct BudgetsView: View {
 
   var body: some View {
     let lookups = Lookups(accounts: accounts, categories: categories)
-    let progress = Budgets.progress(budgets, txns: TripMath.budgetTxns(txns, trips: trips), categories: lookups.categories,
-                                    month: Periods.month(containing: .now, startDay: monthStartDay),
-                                    week: Periods.week(containing: .now, firstWeekday: weekStartDay))
+    let month = Periods.month(containing: .now, startDay: monthStartDay)
+    let week = Periods.week(containing: .now, firstWeekday: weekStartDay)
+    let budgetTxns = TripMath.budgetTxns(txns, trips: trips)
+    let progress = Budgets.progress(budgets, txns: budgetTxns, categories: lookups.categories, month: month, week: week)
+    let paces = Pace.forBudgets(progress, txns: budgetTxns, rules: rules, categories: lookups.categories, month: month, week: week)
     List {
       if progress.isEmpty {
         EmptyHint(title: "No budgets", icon: "gauge.with.dots.needle.33percent",
-                  message: "Set a monthly limit for everything or for one category. You'll get a nudge at 80%.")
+                  message: "Set a monthly limit for everything or for one category. You'll see where you're heading at your current rate, and get a nudge if a budget is heading over.")
       }
       ForEach(progress) { p in
-        Button { editing = p.budget } label: { BudgetRow(progress: p, lookups: lookups).foregroundStyle(.primary) }
+        Button { editing = p.budget } label: { BudgetRow(progress: p, lookups: lookups, pace: paces[p.budget.id]).foregroundStyle(.primary) }
           .swipeActions {
             Button(role: .destructive) { context.delete(p.budget); try? context.save() } label: { Label("Delete", systemImage: "trash") }
           }

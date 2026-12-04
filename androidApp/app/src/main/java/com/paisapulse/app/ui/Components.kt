@@ -347,4 +347,4 @@ fun PRow(
   }
 }
 
-@Composable fun ProgressBar(ratio: Double, color: Color, modifier: Modifier = Modifier) = LiquidProgress(ratio, color, modifier, 6.dp)
+@Composable fun ProgressBar(ratio: Double, color: Color, modifier: Modifier = Modifier, marker: Double? = null) = LiquidProgress(ratio, color, modifier, 6.dp, marker)

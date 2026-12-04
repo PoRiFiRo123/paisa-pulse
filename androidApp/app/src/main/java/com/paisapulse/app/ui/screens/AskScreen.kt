@@ -35,7 +35,7 @@ import com.paisapulse.app.ui.*
   var q by remember { mutableStateOf(initial ?: "") }
   var asked by remember { mutableStateOf(initial) }
   val data = remember(db) {
-    Ask.Data(db.liveTxns, db.categories, db.accounts, db.budgets, db.friends, db.splitEntries, db.loans, db.loanPayments)
+    Ask.Data(db.liveTxns, db.categories, db.accounts, db.budgets, db.friends, db.splitEntries, db.loans, db.loanPayments, db.recurringRules)
   }
   val answer = remember(asked, data) { asked?.takeIf { it.isNotBlank() }?.let { Ask.ask(it, data) } }
   val view = androidx.compose.ui.platform.LocalView.current

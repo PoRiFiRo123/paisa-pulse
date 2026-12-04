@@ -8,7 +8,7 @@ enum WidgetRefresh {
   static func now() { WidgetCenter.shared.reloadAllTimelines() }
 }
 
-/// Local notifications: card bills, budget alerts at 80% and 100%, a Sunday summary.
+/// Local notifications: card bills, budget alerts at 80% and 100% and when one is heading over at this rate, a Sunday summary.
 enum Notifier {
   static func requestPermission() async -> Bool {
     (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])) ?? false
@@ -90,7 +90,28 @@ enum Notifier {
     let month = Periods.month(containing: .now, startDay: max(1, d.integer(forKey: PrefKey.monthStartDay)))
     let week = Periods.week(containing: .now, firstWeekday: d.object(forKey: PrefKey.weekStartDay) as? Int ?? 2)
     let trips = (try? context.fetch(FetchDescriptor<Trip>())) ?? []
-    for p in Budgets.progress(budgets, txns: TripMath.budgetTxns(txns, trips: trips), categories: cats, month: month, week: week) {
+    let rules = (try? context.fetch(FetchDescriptor<RecurringRule>())) ?? []
+    let budgetTxns = TripMath.budgetTxns(txns, trips: trips)
+    let progress = Budgets.progress(budgets, txns: budgetTxns, categories: cats, month: month, week: week)
+    // Heading over at this rate: once per budget per period, from day 5 of a month or day 3 of a week.
+    let paces = Pace.forBudgets(progress, txns: budgetTxns, rules: rules, categories: cats, month: month, week: week)
+    for p in progress {
+      guard let pace = paces[p.budget.id], pace.status == .headingOver, !p.over else { continue }
+      let weekly = p.budget.period == "weekly"
+      let start = weekly ? week.start : month.start
+      guard Date.now.timeIntervalSince(start) >= (weekly ? 2 : 4) * 86_400 else { continue }
+      let key = "budgetPace-\(p.budget.id)-\(Int(start.timeIntervalSince1970))"
+      guard !d.bool(forKey: key) else { continue }
+      d.set(true, forKey: key)
+      let name = p.budget.categoryId.flatMap { cats[$0]?.name } ?? "Your spending"
+      let content = UNMutableNotificationContent()
+      content.title = "\(name) is heading over budget"
+      content.body = Pace.sentence(name, pace)
+      content.userInfo = ["link": "paisapulse://open/budgets"]
+      content.sound = .default
+      UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: key, content: content, trigger: nil))
+    }
+    for p in progress {
       let level = p.ratio >= 1 ? 100 : p.ratio >= 0.8 ? 80 : 0
       guard level > 0 else { continue }
       let start = p.budget.period == "weekly" ? week.start : month.start

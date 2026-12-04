@@ -115,7 +115,23 @@ object Services {
     if (!Prefs.notifyBudgets) return
     val d = Store.value; val cats = d.categories.associateBy { it.id }
     val m = Periods.month(LocalDate.now(), Prefs.monthStartDay); val w = Periods.week(LocalDate.now(), Prefs.weekStartDay)
-    Budgets.progress(d.budgets, com.paisapulse.app.logic.TripMath.budgetTxns(d.transactions, d.trips), cats, m, w).forEach { p ->
+    val budgetTxns = com.paisapulse.app.logic.TripMath.budgetTxns(d.transactions, d.trips)
+    val progress = Budgets.progress(d.budgets, budgetTxns, cats, m, w)
+    // Heading over at this rate: once per budget per period, from day 5 of a month or day 3 of a week.
+    val now = System.currentTimeMillis()
+    val paces = com.paisapulse.app.logic.Pace.forBudgets(progress, budgetTxns, d.recurringRules, cats, m, w, now)
+    progress.forEach { p ->
+      val pace = paces[p.budget.id] ?: return@forEach
+      if (pace.status != com.paisapulse.app.logic.Pace.Status.HeadingOver || p.over) return@forEach
+      val weekly = p.budget.period == "weekly"
+      val start = if (weekly) w.start else m.start
+      if (now - start < (if (weekly) 2 else 4) * 86_400_000L) return@forEach
+      val name = p.budget.categoryId?.let { cats[it]?.name } ?: "Your spending"
+      once("budgetPace-${p.budget.id}-$start") {
+        notify(p.budget.id.hashCode() + 7, "$name is heading over budget", com.paisapulse.app.logic.Pace.sentence(name, pace), "paisapulse://open/budgets")
+      }
+    }
+    progress.forEach { p ->
       val level = if (p.ratio >= 1) 100 else if (p.ratio >= 0.8) 80 else 0
       if (level == 0) return@forEach
       val start = if (p.budget.period == "weekly") w.start else m.start

@@ -140,10 +140,16 @@ import java.time.temporal.ChronoUnit
 @Composable fun BudgetsScreen() {
   val db by Store.db.collectAsState()
   val l = remember(db) { Lookups(db) }
-  val p = Budgets.progress(db.budgets, TripMath.budgetTxns(db.transactions, db.trips), l.categories, Periods.month(LocalDate.now(), Prefs.monthStartDay), Periods.week(LocalDate.now(), Prefs.weekStartDay))
+  val month = Periods.month(LocalDate.now(), Prefs.monthStartDay)
+  val week = Periods.week(LocalDate.now(), Prefs.weekStartDay)
+  val budgetTxns = TripMath.budgetTxns(db.transactions, db.trips)
+  val p = Budgets.progress(db.budgets, budgetTxns, l.categories, month, week)
+  val paces = Pace.forBudgets(p, budgetTxns, db.recurringRules, l.categories, month, week, System.currentTimeMillis())
   PScreen("Budgets", back = true, actions = { GlassIcon("plus", "Add budget") { Ui.sheet = Sheet.BudgetForm(null) } }) {
-    if (p.isEmpty()) item { EmptyHint("No budgets", "gauge.with.dots.needle.33percent", "Set a monthly limit for everything or for one category. You'll get a nudge at 80%.") }
-    else group(footer = "Tap a budget to change or delete it.") { p.forEachIndexed { i, x -> if (i > 0) Divider(); BudgetRow(x, l) } }
+    if (p.isEmpty()) item { EmptyHint("No budgets", "gauge.with.dots.needle.33percent", "Set a monthly limit for everything or for one category. You'll see where you're heading at your current rate, and get a nudge if a budget is heading over.") }
+    else group(footer = "The tick on each bar is where you'll land at your current rate: spending so far, bills still due and your usual pace. Tap a budget to change or delete it.") {
+      p.forEachIndexed { i, x -> if (i > 0) Divider(); BudgetRow(x, l, paces[x.budget.id]) }
+    }
   }
 }
 

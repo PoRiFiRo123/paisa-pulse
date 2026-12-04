@@ -68,6 +68,10 @@ class AskTest {
   @Test fun budgetsOwedBalance() {
     val b = ask("am I over budget?")
     assertTrue(b.text, b.text.startsWith("You're over on 1 budget"))
+    val pace = ask("will I stay within my food budget?")
+    assertTrue(pace.text, pace.text.startsWith("Food & Dining is already"))
+    val all = ask("at this rate how much will I spend this month")
+    assertTrue(all.text, all.text.startsWith("At this rate you'll spend"))
     assertEquals(3_600_00L, ask("who owes me money").amount)              // 1,000 split + 2,600 lent
     assertEquals(1_000_00L, ask("how much does Ashwin owe me").amount)
     assertEquals(98_710_00L, ask("how much do I have in Axis").amount)    // 10,000 + 90,000 − 1,290 spent

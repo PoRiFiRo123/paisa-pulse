@@ -20,6 +20,8 @@ struct SpendingEntry: TimelineEntry {
   let today: Int
   let income: Int
   let budget: Int?
+  /// At this rate (Pace.short): "On track · ₹420/day", "Heading ₹2.1K over".
+  var pace: String? = nil
   let top: [Top]
   let hidden: Bool
 
@@ -53,9 +55,19 @@ struct SpendingProvider: TimelineProvider {
     let top = Ledger.byCategory(txns, in: month, categories: cats).prefix(3).map { item in
       SpendingEntry.Top(name: cats[item.id]?.name ?? "Other", amount: item.amount, color: cats[item.id]?.color ?? "#8E8E93", icon: cats[item.id]?.icon ?? "questionmark")
     }
+    let hidden = d.bool(forKey: PrefKey.hideAmounts)
+    // Overall monthly budget at this rate (or all spending when there's no overall budget).
+    let trips = (try? ctx.fetch(FetchDescriptor<Trip>())) ?? []
+    let rules = (try? ctx.fetch(FetchDescriptor<RecurringRule>())) ?? []
+    let budgetTxns = TripMath.budgetTxns(txns, trips: trips)
+    let week = Periods.week(containing: .now, firstWeekday: d.object(forKey: PrefKey.weekStartDay) as? Int ?? 2)
+    let overall = Budgets.progress(budgets.filter { $0.categoryId == nil && $0.period == "monthly" }, txns: budgetTxns, categories: cats,
+                                   month: month, week: week).first
+    let pace = Pace.project(budgetTxns, inCategory: { _ in true }, rules: rules, period: month, history: Pace.history(month, weekly: false),
+                            now: .now, limit: overall?.limit)
     return SpendingEntry(date: .now, spent: s.spent, today: Ledger.summary(txns, in: today).spent, income: s.income,
-                         budget: budgets.first { $0.categoryId == nil && $0.period == "monthly" }?.amount,
-                         top: Array(top), hidden: d.bool(forKey: PrefKey.hideAmounts))
+                         budget: overall?.limit, pace: Pace.short(pace, hidden: hidden),
+                         top: Array(top), hidden: hidden)
   }
 }
 
@@ -92,7 +104,7 @@ struct SpendingWidgetView: View {
       VStack(alignment: .leading) {
         Text("This month").font(.caption2)
         Text(Money.format(entry.spent, hidden: entry.hidden)).font(.headline)
-        Text("Today \(Money.format(entry.today, hidden: entry.hidden))").font(.caption2)
+        Text(entry.pace ?? "Today \(Money.format(entry.today, hidden: entry.hidden))").font(.caption2)
       }
       .widgetURL(addURL)
     case .systemMedium:
@@ -140,7 +152,10 @@ struct SpendingWidgetView: View {
         ProgressView(value: min(Double(entry.spent) / Double(b), 1)).tint(left < 0 ? Color.expense : .accentColor)
         Text(left < 0 ? "\(Money.compact(-left, hidden: entry.hidden)) over" : "\(Money.compact(left, hidden: entry.hidden)) left")
           .font(.caption2).foregroundStyle(left < 0 ? Color.expense : .secondary)
+        if let pace = entry.pace { Text(pace).font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8) }
       }
+    } else if let pace = entry.pace {
+      Text(pace).font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
     }
   }
 }

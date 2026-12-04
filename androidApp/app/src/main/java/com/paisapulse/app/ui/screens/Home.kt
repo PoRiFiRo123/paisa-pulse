@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.paisapulse.app.data.*
 import com.paisapulse.app.logic.*
 import com.paisapulse.app.ui.*
@@ -110,9 +111,12 @@ import java.util.Locale
           }
         }
         "budgets" -> {
-          val progress = Budgets.progress(db.budgets, TripMath.budgetTxns(txns, db.trips), l.categories, month, Periods.week(LocalDate.now(), Prefs.weekStartDay))
+          val week = Periods.week(LocalDate.now(), Prefs.weekStartDay)
+          val budgetTxns = TripMath.budgetTxns(txns, db.trips)
+          val progress = Budgets.progress(db.budgets, budgetTxns, l.categories, month, week)
+          val paces = Pace.forBudgets(progress, budgetTxns, db.recurringRules, l.categories, month, week, System.currentTimeMillis())
           if (progress.isNotEmpty()) group("Budgets", trailing = { Text("Edit", style = T.subhead, color = C.accent, modifier = Modifier.clickable { Ui.push(Route.Budgets) }) }) {
-            progress.forEachIndexed { i, p -> if (i > 0) Divider(); BudgetRow(p, l) }
+            progress.forEachIndexed { i, p -> if (i > 0) Divider(); BudgetRow(p, l, paces[p.budget.id]) }
           }
         }
         "goals" -> {
@@ -224,7 +228,8 @@ fun quickAdd(t: TxnTemplate) {
   }
 }
 
-@Composable fun BudgetRow(p: Budgets.Progress, l: Lookups) {
+/** [pace]: at this rate, where the period will land (Pace.kt). */
+@Composable fun BudgetRow(p: Budgets.Progress, l: Lookups, pace: Pace.Result? = null) {
   val c = p.budget.categoryId?.let { l.categories[it] }
   Column(Modifier.fillMaxWidth().clickable { Ui.sheet = Sheet.BudgetForm(p.budget.id) }.padding(16.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -235,7 +240,19 @@ fun quickAdd(t: TxnTemplate) {
         color = if (p.over) C.expense else C.secondary)
     }
     Spacer(Modifier.height(8.dp))
-    ProgressBar(p.ratio, if (p.over) C.expense else if (p.ratio > 0.8) hex("#FF9500") else hex(c?.color ?: "#5E5CE6"))
+    ProgressBar(p.ratio, if (p.over) C.expense else if (p.ratio > 0.8) hex("#FF9500") else hex(c?.color ?: "#5E5CE6"), marker = pace?.marker)
+    if (pace != null) {
+      Spacer(Modifier.height(6.dp))
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Pace.badge(pace)?.let { b ->
+          val col = when (pace.status) { Pace.Status.Over, Pace.Status.HeadingOver -> C.expense; Pace.Status.Tight -> hex("#FF9500"); else -> C.income }
+          Text(b, style = T.caption.copy(fontWeight = FontWeight.SemiBold, fontSize = 11.sp), color = col,
+            modifier = Modifier.background(col.copy(alpha = 0.14f), CircleShape).padding(horizontal = 6.dp, vertical = 2.dp))
+          Spacer(Modifier.width(6.dp))
+        }
+        if (!Prefs.hideAmounts) Text(Pace.line(pace), style = T.caption, color = C.secondary, maxLines = 2)
+      }
+    }
     if (p.carried != 0L) {
       Spacer(Modifier.height(6.dp))
       Text(if (p.carried > 0) "${Money.format(p.carried, Prefs.hideAmounts)} rolled over from last month" else "${Money.format(-p.carried, Prefs.hideAmounts)} taken off for last month",
