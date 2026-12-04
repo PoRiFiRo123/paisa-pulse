@@ -43,6 +43,14 @@ import kotlin.math.sqrt
   val p = Ledger.summary(db.transactions, period(offset - 1))
   val months = (5 downTo 0).map { i -> period(offset - i).let { Triple(kind.short(it), Ledger.summary(db.transactions, it).spent, i == 0) } }
   val cats = Ledger.byCategory(db.transactions, range, l.categories)
+  // At this rate: this month/week's categories that have no budget of their own.
+  val pacing = offset == 0 && (kind == PeriodKind.Month || kind == PeriodKind.Week)
+  val lastPeriod = if (pacing) Ledger.byCategory(db.transactions, period(offset - 1), l.categories).toMap() else emptyMap()
+  val budgeted = db.budgets.mapNotNull { it.categoryId }.toSet()
+  val firstEntry = db.transactions.minOfOrNull { it.occurredAt }
+  fun paceFor(id: String): Pace.Result? = if (!pacing || id.isEmpty() || id in budgeted) null
+    else Pace.project(db.transactions, Pace.counts(null, id, l.categories), db.recurringRules, range, Pace.history(range, kind == PeriodKind.Week),
+      System.currentTimeMillis(), null, kind == PeriodKind.Week, firstEntry)
   val days = maxOf(1L, java.time.temporal.ChronoUnit.DAYS.between(range.start.toDate(), minOf(range.end, now()).toDate()))
   PScreen("Insights", back = true, actions = {
     GlassIcon("sparkles", "Ask about your money") { Ui.push(Route.Ask()) }
@@ -107,7 +115,9 @@ import kotlin.math.sqrt
       cats.forEachIndexed { i, (id, v) ->
         Divider(64.dp)
         val c = l.categories[id]
-        PRow(c?.name ?: "Uncategorised", leading = { CategoryBadge(c?.icon ?: "questionmark", c?.color, 30.dp) }) {
+        val pace = paceFor(id)?.takeIf { it.status != Pace.Status.TooEarly }
+        val paceLine = pace?.let { "At this rate ${Money.format(it.projected)}" + (lastPeriod[id]?.let { last -> " · ${Money.format(last)} last ${kind.noun}" } ?: "") }
+        PRow(c?.name ?: "Uncategorised", subtitle = paceLine, leading = { CategoryBadge(c?.icon ?: "questionmark", c?.color, 30.dp) }) {
           Column(horizontalAlignment = Alignment.End) {
             Text(Money.format(v), style = T.amount(17), color = C.expense)
             Text("${(v * 100 / maxOf(1, s.spent))}%", style = T.caption, color = C.secondary)

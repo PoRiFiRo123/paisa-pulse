@@ -6,6 +6,7 @@ import com.paisapulse.app.data.Category
 import com.paisapulse.app.data.Friend
 import com.paisapulse.app.data.Loan
 import com.paisapulse.app.data.LoanPayment
+import com.paisapulse.app.data.RecurringRule
 import com.paisapulse.app.data.SplitEntry
 import com.paisapulse.app.data.Txn
 import com.paisapulse.app.data.TxnType
@@ -23,7 +24,7 @@ import java.util.Locale
  * but the numbers always come from [answer]. Same as iOS `Ask` (Ask.swift); tests in AskTest / AskTests.
  */
 object Ask {
-  enum class Kind { Spent, Earned, Biggest, Count, Budget, Owed, Balance, Unknown }
+  enum class Kind { Spent, Earned, Biggest, Count, Budget, Pace, Owed, Balance, Unknown }
 
   data class Period(val start: Long, val end: Long, val label: String)
 
@@ -38,6 +39,7 @@ object Ask {
     val txns: List<Txn>, val categories: List<Category>, val accounts: List<Account>, val budgets: List<Budget> = emptyList(),
     val friends: List<Friend> = emptyList(), val entries: List<SplitEntry> = emptyList(),
     val loans: List<Loan> = emptyList(), val loanPayments: List<LoanPayment> = emptyList(),
+    val rules: List<RecurringRule> = emptyList(),
   )
 
   private fun ri(p: String) = Regex(p, RegexOption.IGNORE_CASE)
@@ -50,7 +52,7 @@ object Ask {
     Regex("^\\s*(?:how|what|what's|whats|who|which|when|where|am i|do i|did i|have i|is my|are my|show me|tell me|kitna|kitne|kitni|kya|kaun|kab)\\b|\\?\\s*$", RegexOption.IGNORE_CASE).containsMatchIn(text)
 
   val examples = listOf("How much did I spend on food this month?", "Biggest expense last week", "Swiggy kitna kharcha is mahine",
-    "Am I over budget?", "Who owes me money?", "How much do I have in Axis?")
+    "Am I over budget?", "Will I stay within my food budget?", "Who owes me money?", "How much do I have in Axis?")
 
   fun period(text: String, now: Long): Period? {
     val t = text.lowercase()
@@ -83,6 +85,7 @@ object Ask {
 
   private fun kind(t: String): Kind = when {
     ri("\\b(owes?|owed|owing|lent|borrowed|udhaar|udhar|dena|lena|baaki)\\b").containsMatchIn(t) -> Kind.Owed
+    ri("\\b(at this rate|on track|on pace|will i (?:stay|be|go|end|spend|cross)|going to (?:spend|go over|cross)|by (?:the )?(?:month|week)[- ]?end|end of (?:the )?(?:month|week)|projected?|forecast|stay within|within (?:my )?budget|month end tak|mahine ke end|hafte ke end|kitna hoga|kitna ho jayega|cross (?:my |the )?budget)\\b").containsMatchIn(t) -> Kind.Pace
     ri("\\bbudgets?\\b").containsMatchIn(t) -> Kind.Budget
     ri("\\b(balance|bank me|account me|kitne paise|how much (?:money )?(?:do i have|have i got|is (?:there )?in|is left in))\\b").containsMatchIn(t) -> Kind.Balance
     ri("\\b(biggest|largest|most expensive|highest|sabse bada|sabse zyada)\\b").containsMatchIn(t) -> Kind.Biggest
@@ -183,6 +186,36 @@ object Ask {
           if (p.over) "${name(p)}: ${Money.format(-p.left)} over ${Money.format(p.limit)}" else "${name(p)}: ${Money.format(p.left)} left of ${Money.format(p.limit)}"
         }
         Answer((if (over.isEmpty()) "You're within all your budgets." else "You're over on ${plural(over.size, "budget")}.") + "\n" + lines)
+      }
+      Kind.Pace -> {
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        val weekly = q.period.label.contains("week")
+        val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        val range = if (weekly) Range(day(monday), day(monday.plusWeeks(1))) else Range(day(today.withDayOfMonth(1)), day(today.withDayOfMonth(1).plusMonths(1)))
+        val month = Range(day(today.withDayOfMonth(1)), day(today.withDayOfMonth(1).plusMonths(1)))
+        val week = Range(day(monday), day(monday.plusWeeks(1)))
+        val ps = Budgets.progress(d.budgets, live, cats, month, week)
+        val period = if (weekly) "weekly" else "monthly"
+        val first = live.minOfOrNull { it.occurredAt }
+        fun pace(categoryId: String?, limit: Long?, w: Boolean, r: Range) =
+          Pace.project(live, Pace.counts(null, categoryId, cats), d.rules, r, Pace.history(r, w), now, limit, w, first)
+        val name = q.categoryId?.let { cats[it]?.name }
+        if (q.categoryId != null) {
+          val b = ps.firstOrNull { it.budget.categoryId == q.categoryId && (it.budget.period ?: "monthly") == period } ?: ps.firstOrNull { it.budget.categoryId == q.categoryId }
+          val w = b?.budget?.period == "weekly" || (b == null && weekly)
+          val res = pace(q.categoryId, b?.limit, w, if (b == null) range else if (w) week else month)
+          return Answer(Pace.sentence(name ?: "This category", res), res.projected)
+        }
+        val overall = ps.firstOrNull { it.budget.categoryId == null && (it.budget.period ?: "monthly") == period } ?: ps.firstOrNull { it.budget.categoryId == null }
+        val w = overall?.budget?.period == "weekly" || (overall == null && weekly)
+        val res = pace(null, overall?.limit, w, if (overall == null) range else if (w) week else month)
+        // Plus any category budget that's heading over at this rate.
+        val warnings = ps.filter { it.budget.categoryId != null }.mapNotNull { p ->
+          val pw = p.budget.period == "weekly"
+          val r = pace(p.budget.categoryId, p.limit, pw, if (pw) week else month)
+          if (r.status == Pace.Status.HeadingOver || r.status == Pace.Status.Over) Pace.sentence(cats[p.budget.categoryId]?.name ?: "A category", r) else null
+        }
+        Answer((listOf(Pace.sentence(if (overall != null) "Your spending" else "everything", res)) + warnings).joinToString("\n"), res.projected)
       }
       Kind.Owed -> {
         val bal = Splits.balances(d.entries.filter { q.friendId == null || it.friendId == q.friendId })

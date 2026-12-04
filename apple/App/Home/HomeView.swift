@@ -184,11 +184,13 @@ struct HomeView: View {
         }
       }
     case "budgets":
-      let progress = Budgets.progress(budgets, txns: TripMath.budgetTxns(txns, trips: trips), categories: lookups.categories, month: month,
-                                      week: Periods.week(containing: .now, firstWeekday: weekStartDay))
+      let week = Periods.week(containing: .now, firstWeekday: weekStartDay)
+      let budgetTxns = TripMath.budgetTxns(txns, trips: trips)
+      let progress = Budgets.progress(budgets, txns: budgetTxns, categories: lookups.categories, month: month, week: week)
+      let paces = Pace.forBudgets(progress, txns: budgetTxns, rules: rules, categories: lookups.categories, month: month, week: week)
       if !progress.isEmpty {
         Section {
-          ForEach(progress) { p in BudgetRow(progress: p, lookups: lookups) }
+          ForEach(progress) { p in BudgetRow(progress: p, lookups: lookups, pace: paces[p.budget.id]) }
         } header: {
           HStack { Text("Budgets"); Spacer(); NavigationLink("Edit") { BudgetsView() }.font(.subheadline).textCase(nil) }
         }
@@ -362,6 +364,8 @@ struct HeroCard: View {
 struct BudgetRow: View {
   let progress: Budgets.Progress
   let lookups: Lookups
+  /// At this rate: where the period will land (Pace.swift).
+  var pace: Pace.Result? = nil
   @AppStorage(PrefKey.hideAmounts, store: AppGroup.defaults) private var hidden = false
 
   var body: some View {
@@ -375,7 +379,19 @@ struct BudgetRow: View {
           .font(.subheadline).foregroundStyle(progress.over ? Color.expense : .secondary)
           .rolling(progress.left)
       }
-      LiquidProgress(value: progress.ratio, tint: progress.over ? Color.expense : progress.ratio > 0.8 ? .orange : Color(hex: c?.color ?? "#5E5CE6"))
+      LiquidProgress(value: progress.ratio, tint: progress.over ? Color.expense : progress.ratio > 0.8 ? .orange : Color(hex: c?.color ?? "#5E5CE6"),
+                     marker: pace?.marker)
+      if let pace {
+        HStack(spacing: 6) {
+          if let badge = Pace.badge(pace) {
+            Text(badge).font(.caption2.weight(.semibold))
+              .padding(.horizontal, 6).padding(.vertical, 2)
+              .foregroundStyle(paceColor(pace)).background(paceColor(pace).opacity(0.14), in: Capsule())
+          }
+          if !hidden { Text(Pace.line(pace)).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
+        }
+        .accessibilityElement(children: .combine)
+      }
       if progress.carried != 0 {
         Label(progress.carried > 0 ? "\(Money.format(progress.carried, hidden: hidden)) rolled over from last month"
               : "\(Money.format(-progress.carried, hidden: hidden)) taken off for last month",
@@ -383,5 +399,13 @@ struct BudgetRow: View {
       }
     }
     .padding(.vertical, 4)
+  }
+
+  private func paceColor(_ p: Pace.Result) -> Color {
+    switch p.status {
+    case .over, .headingOver: return .expense
+    case .tight: return .orange
+    default: return .income
+    }
   }
 }

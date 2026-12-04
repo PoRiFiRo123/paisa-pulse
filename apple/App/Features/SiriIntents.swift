@@ -22,7 +22,8 @@ struct AskPaisaPulseIntent: AppIntent {
       friends: (try? context.fetch(FetchDescriptor<Friend>())) ?? [],
       entries: (try? context.fetch(FetchDescriptor<SplitEntry>())) ?? [],
       loans: (try? context.fetch(FetchDescriptor<Loan>())) ?? [],
-      loanPayments: (try? context.fetch(FetchDescriptor<LoanPayment>())) ?? [])
+      loanPayments: (try? context.fetch(FetchDescriptor<LoanPayment>())) ?? [],
+      rules: (try? context.fetch(FetchDescriptor<RecurringRule>())) ?? [])
     var query = Ask.parse(question, d)
     if query.kind == .unknown, AskAI.available, let understood = await AskAI.interpret(question, d) { query = understood }
     let text = Ask.answer(query, d).text

@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
@@ -167,8 +168,20 @@ fun Modifier.liquidBackground(): Modifier = composed {
 }
 
 /** A progress bar whose fill moves gently, like liquid (budgets, goals, trips). */
-@Composable fun LiquidProgress(value: Double, tint: Color, modifier: Modifier = Modifier, height: Dp = 8.dp) {
+/** [marker]: where you'll land at this rate (budget pace), drawn as a tick; past the end sits at the end. */
+@Composable fun LiquidProgress(value: Double, tint: Color, modifier: Modifier = Modifier, height: Dp = 8.dp, marker: Double? = null) {
   val v by animateFloatAsState(value.coerceIn(0.0, 1.0).toFloat(), quick(), label = "progress")
+  if (marker != null) {
+    val m by animateFloatAsState(marker.coerceIn(0.0, 1.0).toFloat(), quick(), label = "marker")
+    val tick = C.label.copy(alpha = 0.75f)
+    Box(modifier.fillMaxWidth().height(height + 6.dp).drawWithContent {
+      drawContent()
+      val x = (size.width * m).coerceIn(1.5.dp.toPx(), size.width - 1.5.dp.toPx())
+      drawLine(tick, androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, size.height), 3.dp.toPx(),
+        cap = androidx.compose.ui.graphics.StrokeCap.Round)
+    }, contentAlignment = Alignment.Center) { LiquidProgress(value, tint, Modifier, height) }
+    return
+  }
   Box(modifier.fillMaxWidth().height(height).clip(CircleShape).background(C.fill)) {
     if (v > 0f) {
       val fill = Modifier.fillMaxWidth(v).fillMaxHeight().clip(CircleShape)

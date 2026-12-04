@@ -99,6 +99,8 @@ struct LiquidProgress: View {
   var value: Double
   var tint: Color = .accentColor
   var height: CGFloat = 8
+  /// Where you'll land at this rate (budget pace), as a tick on the bar; past the end sits at the end.
+  var marker: Double? = nil
   var body: some View {
     let v = min(max(value, 0), 1)
     GeometryReader { g in
@@ -110,6 +112,13 @@ struct LiquidProgress: View {
         }
         .frame(width: v > 0 ? max(height, g.size.width * v) : 0)
         .animation(.quick, value: v)
+        if let marker {
+          let m = min(max(marker, 0), 1)
+          Capsule().fill(Color.primary.opacity(0.75))
+            .frame(width: 3, height: height + 6)
+            .offset(x: min(max(0, g.size.width * m - 1.5), g.size.width - 3))
+            .animation(.quick, value: m)
+        }
       }
     }
     .frame(height: height)

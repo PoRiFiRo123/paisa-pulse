@@ -5,7 +5,7 @@ import Foundation
 /// transactions. Apple's on-device model (AskAI) can fill a Query when the rules don't understand the wording,
 /// but the numbers always come from `answer`. Same as Android's Ask (logic/Ask.kt); tests: AskTests / AskTest.
 enum Ask {
-  enum Kind: String, CaseIterable { case spent, earned, biggest, count, budget, owed, balance, unknown }
+  enum Kind: String, CaseIterable { case spent, earned, biggest, count, budget, pace, owed, balance, unknown }
 
   struct Period: Equatable { var start: Date; var end: Date; var label: String }
 
@@ -19,6 +19,7 @@ enum Ask {
   struct DataSet {
     var txns: [Txn]; var categories: [Category]; var accounts: [Account]; var budgets: [Budget] = []
     var friends: [Friend] = []; var entries: [SplitEntry] = []; var loans: [Loan] = []; var loanPayments: [LoanPayment] = []
+    var rules: [RecurringRule] = []
   }
 
   /// For the Say It mic: a question rather than entries to add.
@@ -27,7 +28,7 @@ enum Ask {
   }
 
   static let examples = ["How much did I spend on food this month?", "Biggest expense last week", "Swiggy kitna kharcha is mahine",
-                         "Am I over budget?", "Who owes me money?", "How much do I have in Axis?"]
+                         "Am I over budget?", "Will I stay within my food budget?", "Who owes me money?", "How much do I have in Axis?"]
 
   private static var cal: Calendar { Calendar.current }
   private static func startOfDay(_ d: Date) -> Date { cal.startOfDay(for: d) }
@@ -71,6 +72,7 @@ enum Ask {
 
   private static func kind(_ t: String) -> Kind {
     if has("\\b(owes?|owed|owing|lent|borrowed|udhaar|udhar|dena|lena|baaki)\\b", t) { return .owed }
+    if has("\\b(at this rate|on track|on pace|will i (?:stay|be|go|end|spend|cross)|going to (?:spend|go over|cross)|by (?:the )?(?:month|week)[- ]?end|end of (?:the )?(?:month|week)|projected?|forecast|stay within|within (?:my )?budget|month end tak|mahine ke end|hafte ke end|kitna hoga|kitna ho jayega|cross (?:my |the )?budget)\\b", t) { return .pace }
     if has("\\bbudgets?\\b", t) { return .budget }
     if has("\\b(balance|bank me|account me|kitne paise|how much (?:money )?(?:do i have|have i got|is (?:there )?in|is left in))\\b", t) { return .balance }
     if has("\\b(biggest|largest|most expensive|highest|sabse bada|sabse zyada)\\b", t) { return .biggest }
@@ -193,6 +195,38 @@ enum Ask {
         p.over ? "\(name(p)): \(Money.format(-p.left)) over \(Money.format(p.limit))" : "\(name(p)): \(Money.format(p.left)) left of \(Money.format(p.limit))"
       }.joined(separator: "\n")
       return Answer(text: (over.isEmpty ? "You're within all your budgets." : "You're over on \(plural(over.count, "budget")).") + "\n" + lines)
+    case .pace:
+      let today = startOfDay(now)
+      let first = cal.date(from: cal.dateComponents([.year, .month], from: today)) ?? today
+      let mon = monday(today)
+      let month = DateInterval(start: first, end: add(.month, 1, first))
+      let week = DateInterval(start: mon, end: add(.day, 7, mon))
+      let weekly = q.period.label.contains("week")
+      let range = weekly ? week : month
+      let ps = Budgets.progress(d.budgets, txns: live, categories: cats, month: month, week: week)
+      let period = weekly ? "weekly" : "monthly"
+      let firstEntry = live.map(\.occurredAt).min()
+      func pace(_ categoryId: String?, _ limit: Int?, _ w: Bool, _ r: DateInterval) -> Pace.Result {
+        Pace.project(live, inCategory: Pace.counts(categoryId: categoryId, cats), rules: d.rules, period: r, history: Pace.history(r, weekly: w),
+                     now: now, limit: limit, weekly: w, firstEntry: firstEntry)
+      }
+      if let cid = q.categoryId {
+        let b = ps.first { $0.budget.categoryId == cid && $0.budget.period == period } ?? ps.first { $0.budget.categoryId == cid }
+        let w = b?.budget.period == "weekly" || (b == nil && weekly)
+        let res = pace(cid, b?.limit, w, b == nil ? range : (w ? week : month))
+        return Answer(text: Pace.sentence(cats[cid]?.name ?? "This category", res), amount: res.projected)
+      }
+      let overall = ps.first { $0.budget.categoryId == nil && $0.budget.period == period } ?? ps.first { $0.budget.categoryId == nil }
+      let w = overall?.budget.period == "weekly" || (overall == nil && weekly)
+      let res = pace(nil, overall?.limit, w, overall == nil ? range : (w ? week : month))
+      // Plus any category budget that's heading over at this rate.
+      let warnings: [String] = ps.filter { $0.budget.categoryId != nil }.compactMap { p in
+        let pw = p.budget.period == "weekly"
+        let r = pace(p.budget.categoryId, p.limit, pw, pw ? week : month)
+        guard r.status == .headingOver || r.status == .over else { return nil }
+        return Pace.sentence(p.budget.categoryId.flatMap { cats[$0]?.name } ?? "A category", r)
+      }
+      return Answer(text: ([Pace.sentence(overall != nil ? "Your spending" : "everything", res)] + warnings).joined(separator: "\n"), amount: res.projected)
     case .owed:
       let bal = Splits.balances(d.entries.filter { q.friendId == nil || $0.friendId == q.friendId })
       let open = d.loans.filter { $0.closedAt == nil && (q.friendId == nil || $0.friendId == q.friendId) }

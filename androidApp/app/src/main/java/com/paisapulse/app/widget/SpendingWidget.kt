@@ -32,8 +32,13 @@ class SpendingWidget : GlanceAppWidget() {
     val m = Periods.month(LocalDate.now(), Prefs.monthStartDay)
     val spent = Ledger.summary(d.transactions, m).spent
     val today = Ledger.summary(d.transactions, Range(LocalDate.now().ms(), LocalDate.now().plusDays(1).ms())).spent
-    val budget = d.budgets.firstOrNull { it.categoryId == null && it.period != "weekly" }?.amount
     val hidden = Prefs.hideAmounts
+    // Overall monthly budget at this rate (or all spending when there's no overall budget).
+    val budgetTxns = TripMath.budgetTxns(d.transactions, d.trips)
+    val overall = Budgets.progress(d.budgets.filter { it.categoryId == null && it.period != "weekly" }, budgetTxns, d.categories.associateBy { it.id },
+      m, Periods.week(LocalDate.now(), Prefs.weekStartDay)).firstOrNull()
+    val budget = overall?.limit
+    val pace = Pace.short(Pace.project(budgetTxns, { true }, d.recurringRules, m, Pace.history(m, false), System.currentTimeMillis(), budget), hidden)
     val add = Intent(Intent.ACTION_VIEW, Uri.parse("paisapulse://add?type=expense"), context, MainActivity::class.java)
     val say = Intent(Intent.ACTION_VIEW, Uri.parse("paisapulse://capture?mode=voice"), context, MainActivity::class.java)
     provideContent {
@@ -47,6 +52,7 @@ class SpendingWidget : GlanceAppWidget() {
           Text(if (left < 0) "${Money.compact(left, hidden)} over" else "${Money.compact(left, hidden)} left",
             style = TextStyle(color = ColorProvider(if (left < 0) Color(0xFFE5484D) else Color(0xFF8A8A8E)), fontSize = 11.sp))
         }
+        if (pace != null) Text(pace, style = TextStyle(color = ColorProvider(Color(0xFF8A8A8E)), fontSize = 11.sp), maxLines = 1)
         Row(GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
           Box(GlanceModifier.background(Color(0xFFE5E5EA)).cornerRadius(16.dp).padding(horizontal = 12.dp, vertical = 6.dp).clickable(actionStartActivity(say))) {
             Text("🎤 Say", style = TextStyle(color = ColorProvider(Color(0xFF5E5CE6)), fontSize = 13.sp, fontWeight = FontWeight.Medium))

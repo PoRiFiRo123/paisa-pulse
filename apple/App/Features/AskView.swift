@@ -17,6 +17,7 @@ struct AskView: View {
   @Query private var entries: [SplitEntry]
   @Query private var loans: [Loan]
   @Query private var loanPayments: [LoanPayment]
+  @Query private var rules: [RecurringRule]
   @AppStorage(PrefKey.hideAmounts, store: AppGroup.defaults) private var hidden = false
   @State private var q = ""
   @State private var answer: Ask.Answer?
@@ -27,7 +28,7 @@ struct AskView: View {
 
   private var data: Ask.DataSet {
     Ask.DataSet(txns: txns, categories: categories, accounts: accounts, budgets: budgets, friends: friends, entries: entries,
-                loans: loans, loanPayments: loanPayments)
+                loans: loans, loanPayments: loanPayments, rules: rules)
   }
 
   var body: some View {
@@ -179,8 +180,8 @@ enum AskAI {
 @available(iOS 26.0, *)
 @Generable
 struct AskIntent {
-  @Guide(description: "What is asked: spent, earned, biggest, count (how many times), budget, owed (who owes whom), balance, or unknown",
-         .anyOf(["spent", "earned", "biggest", "count", "budget", "owed", "balance", "unknown"]))
+  @Guide(description: "What is asked: spent, earned, biggest, count (how many times), budget, pace (where spending will land at this rate / will I stay within budget), owed (who owes whom), balance, or unknown",
+         .anyOf(["spent", "earned", "biggest", "count", "budget", "pace", "owed", "balance", "unknown"]))
   var kind: String
   @Guide(description: "One of the user's category names, or empty")
   var category: String

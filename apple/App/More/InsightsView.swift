@@ -8,6 +8,7 @@ struct InsightsView: View {
   @Query(filter: #Predicate<Txn> { $0.deletedAt == nil }) private var txns: [Txn]
   @Query private var accounts: [Account]
   @Query private var categories: [Category]
+  @Query private var budgets: [Budget]
   @AppStorage(PrefKey.monthStartDay, store: AppGroup.defaults) private var monthStartDay = 1
   @AppStorage(PrefKey.weekStartDay, store: AppGroup.defaults) private var weekStartDay = 2
   @State private var offset = 0
@@ -30,6 +31,16 @@ struct InsightsView: View {
       return (kind.short(r), Ledger.summary(txns, in: r).spent, i == 0)
     }
     let cats = Ledger.byCategory(txns, in: range, categories: lookups.categories)
+    // At this rate: this month/week's categories that have no budget of their own.
+    let pacing = offset == 0 && (kind == .month || kind == .week)
+    let lastPeriod = pacing ? Dictionary(Ledger.byCategory(txns, in: prev, categories: lookups.categories).map { ($0.id, $0.amount) }, uniquingKeysWith: +) : [:]
+    let budgeted = Set(budgets.compactMap(\.categoryId))
+    let first = txns.map(\.occurredAt).min()
+    let paceFor: (String) -> Pace.Result? = { id in
+      guard pacing, !id.isEmpty, !budgeted.contains(id) else { return nil }
+      return Pace.project(txns, inCategory: Pace.counts(categoryId: id, lookups.categories), rules: rules, period: range,
+                          history: Pace.history(range, weekly: kind == .week), now: .now, limit: nil, weekly: kind == .week, firstEntry: first)
+    }
     let days = max(1, Calendar.current.dateComponents([.day], from: range.start, to: min(range.end, .now)).day ?? 1)
 
     List {
@@ -85,7 +96,13 @@ struct InsightsView: View {
             let c = lookups.categories[item.id]
             HStack {
               CategoryBadge(icon: c?.icon ?? "questionmark", color: c?.color ?? "#8E8E93", size: 30)
-              Text(c?.name ?? "Uncategorised")
+              VStack(alignment: .leading, spacing: 2) {
+                Text(c?.name ?? "Uncategorised")
+                if let pace = paceFor(item.id), pace.status != .tooEarly {
+                  Text("At this rate \(Money.format(pace.projected))\(lastPeriod[item.id].map { " · \(Money.format($0)) last \(kind.noun)" } ?? "")")
+                    .font(.caption).foregroundStyle(.secondary)
+                }
+              }
               Spacer()
               VStack(alignment: .trailing) {
                 Text(Money.format(item.amount)).fontDesign(.rounded).foregroundStyle(Color.expense)

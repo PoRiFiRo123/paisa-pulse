@@ -49,6 +49,10 @@ final class AskTests: XCTestCase {
 
   func testBudgetsOwedBalance() {
     XCTAssertTrue(ask("am I over budget?").text.hasPrefix("You're over on 1 budget"))
+    let pace = ask("will I stay within my food budget?")
+    XCTAssertTrue(pace.text.hasPrefix("Food & Dining is already"), pace.text)
+    let all = ask("at this rate how much will I spend this month")
+    XCTAssertTrue(all.text.hasPrefix("At this rate you'll spend"), all.text)
     XCTAssertEqual(ask("who owes me money").amount, 3_600_00)
     XCTAssertEqual(ask("how much does Ashwin owe me").amount, 1_000_00)
     XCTAssertEqual(ask("how much do I have in Axis").amount, 98_710_00)
