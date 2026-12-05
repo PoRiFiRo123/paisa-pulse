@@ -53,7 +53,12 @@ import java.util.Locale
     HomeSections.order(Prefs.homeOrder).filter { it !in off }.forEach { key ->
       when (key) {
         "trips" -> homeTripsSection(db)
-        "hero" -> group { HeroCard(Ledger.summary(txns, month), db.budgets.firstOrNull { it.categoryId == null && it.period != "weekly" }?.amount) }
+        "hero" -> group {
+          val overall = db.budgets.firstOrNull { it.categoryId == null && it.period != "weekly" }?.amount
+          // At this rate: the whole month, budget or not.
+          val pace = Pace.project(db.transactions, { true }, db.recurringRules, month, Pace.history(month, false), System.currentTimeMillis(), overall)
+          HeroCard(Ledger.summary(txns, month), overall, pace, Ledger.summary(txns, Pace.history(month, false, 1)[0]).spent)
+        }
         "templates" -> {
           val templates = db.templates.sortedBy { it.sortOrder }
           if (templates.isNotEmpty()) group("Quick add", footer = "Tap to add it now. Save more from any transaction › Save as Template.",
@@ -192,10 +197,13 @@ fun quickAdd(t: TxnTemplate) {
 @Composable fun Icon2(sym: String) = androidx.compose.material3.Icon(Sym.of(sym), null, tint = C.accent, modifier = Modifier.size(24.dp))
 
 /** One card, one ring: spending against the budget (or income). */
-@Composable fun HeroCard(s: Ledger.Summary, budget: Long?) {
+@Composable fun HeroCard(s: Ledger.Summary, budget: Long?, pace: Pace.Result? = null, lastMonth: Long? = null) {
   val base = budget ?: s.income
   val ratio = if (base > 0) (s.spent.toDouble() / base).coerceAtMost(1.5) else 0.0
   val sweep by animateFloatAsState(ratio.coerceAtMost(1.0).toFloat(), quick(), label = "ring")
+  val ahead = pace?.takeIf { it.status != Pace.Status.TooEarly && base > 0 }?.let { (it.projected.toDouble() / base).coerceAtMost(1.0).toFloat() }
+  val aheadSweep by animateFloatAsState(ahead ?: 0f, quick(), label = "pace")
+  val aheadColor = (if (pace != null && base > 0 && pace.projected > base) C.expense else C.accent).copy(alpha = 0.28f)
   val ringColor = if (ratio > 1) C.expense else C.accent
   val track = C.fill
   Row(Modifier.fillMaxWidth().liquidBackground().padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -206,11 +214,19 @@ fun quickAdd(t: TxnTemplate) {
         Stat("Income", Money.format(s.income, Prefs.hideAmounts), C.income)
         Stat(if (s.saved >= 0) "Saved" else "Overspent", Money.format(s.saved, Prefs.hideAmounts), if (s.saved >= 0) C.label else C.expense)
       }
+      val line = pace?.let { Pace.total(it, lastMonth) }
+      if (!Prefs.hideAmounts && line != null) Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.material3.Icon(Sym.of("chart.line.uptrend.xyaxis"), null, tint = C.secondary, modifier = Modifier.size(14.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(line, style = T.caption,
+          color = if (pace.status == Pace.Status.HeadingOver || pace.status == Pace.Status.Over) C.expense else C.secondary)
+      }
     }
     if (base > 0) Box(Modifier.size(88.dp), contentAlignment = Alignment.Center) {
       Canvas(Modifier.fillMaxSize()) {
         val st = Stroke(10.dp.toPx(), cap = StrokeCap.Round)
         drawArc(track, 0f, 360f, false, style = st)
+        if (ahead != null) drawArc(aheadColor, -90f, 360f * aheadSweep, false, style = st)
         drawArc(ringColor, -90f, 360f * sweep, false, style = st)
       }
       Column(horizontalAlignment = Alignment.CenterHorizontally) {

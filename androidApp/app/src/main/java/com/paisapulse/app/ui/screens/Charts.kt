@@ -74,6 +74,10 @@ import kotlin.math.sqrt
             Stat("vs last ${kind.noun}", "${if (ch >= 0) "up" else "down"} ${(kotlin.math.abs(ch) * 100).toInt()}%", if (ch > 0) C.expense else C.income) }
           Stat("Kept", Money.format(maxOf(0, s.saved)), C.income)
         }
+        // At this rate: where this month/week lands, budget or not.
+        val total = if (pacing) Pace.total(Pace.project(db.transactions, { true }, db.recurringRules, range, Pace.history(range, kind == PeriodKind.Week),
+          System.currentTimeMillis(), null, kind == PeriodKind.Week), p.spent) else null
+        if (total != null) Text(total, style = T.caption, color = C.secondary, modifier = Modifier.padding(top = 8.dp))
       }
     }
     if (kind == PeriodKind.Month && offset == 0) {

@@ -4,6 +4,7 @@ Newest first. Every push to `main` becomes a GitHub Release `build-<number>` wit
 `PaisaPulse.apk` (Android) and `PaisaPulse.ipa` (iPhone, free Apple ID). See [docs/INSTALL.md](docs/INSTALL.md).
 
 ## [Unreleased]
+- Month-end prediction without a budget: Home's spending card and Insights show where this month (or week) lands at your current rate, next to last month.
 - Budget pace: every budget shows where you'll land at your current rate (On track / Tight / Heading over), a tick on the bar and how much you can spend per day; categories without a budget show their month-end estimate in Insights; the widget, Ask and Siri answer "will I stay within budget?"; a heads-up when a budget starts heading over.
 - Mic on the Home screen: tap to say entries (hold on iPhone for Ask); questions said into Say It open Ask with the answer.
 - Voice understands splits, Lent & Borrowed, paying back and settling up ("dinner 1200 split with Ashwin and Ravi", "lent Ravi 500", "settled up with Ashwin"), reviewed before saving.

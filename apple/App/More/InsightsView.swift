@@ -68,6 +68,13 @@ struct InsightsView: View {
             stat("Kept", Money.format(max(0, s.saved)), .income)
           }
           .padding(.top, 6)
+          // At this rate: where this month/week lands, budget or not.
+          if offset == 0, kind == .month || kind == .week,
+             let line = Pace.total(Pace.project(txns, inCategory: { _ in true }, rules: rules, period: range,
+                                                history: Pace.history(range, weekly: kind == .week), now: .now, limit: nil, weekly: kind == .week),
+                                   lastPeriod: p.spent) {
+            Label(line, systemImage: "chart.line.uptrend.xyaxis").font(.caption).foregroundStyle(.secondary).padding(.top, 4)
+          }
         }
         .padding(.vertical, 6)
       }
