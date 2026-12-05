@@ -403,7 +403,7 @@ struct HeroCard: View {
             }
             .lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, 12)
           }
-          .frame(width: 88, height: 88)
+          .frame(width: big ? 128 : 88, height: big ? 128 : 88)
           .animation(.quick, value: ratio)
           .accessibilityElement(children: .combine)
         }
@@ -415,6 +415,8 @@ struct HeroCard: View {
           .fixedSize(horizontal: false, vertical: true)
       }
     }
+    // Full width even when stacked (big text), so the card's background reaches both edges.
+    .frame(maxWidth: .infinity, alignment: .leading)
     .padding(20)
     .background { LiquidBackground() }
   }
