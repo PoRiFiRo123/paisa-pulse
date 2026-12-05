@@ -101,8 +101,13 @@ struct HomeView: View {
     case "hero":
       let summary = Ledger.summary(txns, in: month)
       let overall = budgets.first { $0.categoryId == nil && $0.period == "monthly" }
+      // At this rate: the whole month, budget or not.
+      let lastMonth = Pace.history(month, weekly: false, n: 1)[0]
+      let pace = Pace.project(txns, inCategory: { _ in true }, rules: rules, period: month, history: Pace.history(month, weekly: false),
+                              now: .now, limit: overall?.amount)
       Section {
-        HeroCard(summary: summary, budget: overall?.amount, hidden: hidden).listRowInsets(EdgeInsets())
+        HeroCard(summary: summary, budget: overall?.amount, hidden: hidden, pace: pace,
+                 lastMonth: Ledger.summary(txns, in: lastMonth).spent).listRowInsets(EdgeInsets())
       }
     case "templates":
       if !templates.isEmpty {
@@ -315,6 +320,9 @@ struct HeroCard: View {
   let summary: Ledger.Summary
   let budget: Int?
   let hidden: Bool
+  /// Where the month lands at this rate (Pace.swift), shown with or without a budget.
+  var pace: Pace.Result? = nil
+  var lastMonth: Int? = nil
 
   var body: some View {
     let base = budget ?? summary.income
@@ -330,11 +338,23 @@ struct HeroCard: View {
           stat("Income", summary.income, .income)
           stat(summary.saved >= 0 ? "Saved" : "Overspent", abs(summary.saved), summary.saved >= 0 ? .primary : .expense)
         }
+        if !hidden, let pace, let line = Pace.total(pace, lastPeriod: lastMonth) {
+          Label(line, systemImage: "chart.line.uptrend.xyaxis")
+            .font(.caption).foregroundStyle(pace.status == .headingOver || pace.status == .over ? Color.expense : .secondary)
+            .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+        }
       }
       Spacer(minLength: 0)
       if base > 0 {
         ZStack {
           Circle().stroke(Color(.tertiarySystemFill), lineWidth: 10)
+          // Where the month lands at this rate, faint ahead of what's spent.
+          if let pace, pace.status != .tooEarly {
+            Circle().trim(from: 0, to: min(Double(pace.projected) / Double(base), 1))
+              .stroke((Double(pace.projected) > Double(base) ? Color.expense : Color.accentColor).opacity(0.28),
+                      style: StrokeStyle(lineWidth: 10, lineCap: .round))
+              .rotationEffect(.degrees(-90))
+          }
           Circle().trim(from: 0, to: min(ratio, 1))
             .stroke(ratio > 1 ? Color.expense : Color.accentColor, style: StrokeStyle(lineWidth: 10, lineCap: .round))
             .rotationEffect(.degrees(-90))

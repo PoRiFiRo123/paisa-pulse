@@ -30,6 +30,9 @@ final class PaceTests: XCTestCase {
     XCTAssertEqual(r.daysLeft, 20)
     XCTAssertEqual(r.perDay, 450_00)
     XCTAssertTrue(Pace.line(r).hasPrefix("On track for ₹"))
+    let total = Pace.total(Pace.project(history + daily("food", 300_00, 11, 1...10), inCategory: { _ in true }, rules: [], period: month,
+                                        history: hist, now: now, limit: nil), lastPeriod: 9_300_00)!
+    XCTAssertTrue(total.hasPrefix("At this rate ≈₹") && total.hasSuffix("· ₹9,300 last month"), total)
   }
 
   func testFastSpendingHeadsOver() {

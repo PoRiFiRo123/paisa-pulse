@@ -138,6 +138,10 @@ object Pace {
       else "On track for ${Money.format(r.projected)} · up to ${Money.format(r.perDay ?: 0)}/day"
   }
 
+  /** Home's spending card, with or without a budget: "At this rate ≈₹42,000 by month end · ₹38,500 last month". */
+  fun total(r: Result, lastPeriod: Long?): String? = if (r.status == Status.TooEarly) null
+    else "At this rate ≈${Money.format(r.projected)} ${end(r.weekly)}" + (lastPeriod?.takeIf { it > 0 }?.let { " · ${Money.format(it)} last ${if (r.weekly) "week" else "month"}" } ?: "")
+
   /** A few words for the home-screen widget. */
   fun short(r: Result, hidden: Boolean = false): String? = when (r.status) {
     Status.TooEarly -> null

@@ -138,6 +138,13 @@ enum Pace {
     }
   }
 
+  /// Home's spending card, with or without a budget: "At this rate ≈₹42,000 by month end · ₹38,500 last month".
+  static func total(_ r: Result, lastPeriod: Int?) -> String? {
+    guard r.status != .tooEarly else { return nil }
+    let last = lastPeriod.flatMap { $0 > 0 ? " · \(Money.format($0)) last \(r.weekly ? "week" : "month")" : nil } ?? ""
+    return "At this rate ≈\(Money.format(r.projected)) \(end(r.weekly))" + last
+  }
+
   /// A few words for the home-screen widget.
   static func short(_ r: Result, hidden: Bool = false) -> String? {
     switch r.status {

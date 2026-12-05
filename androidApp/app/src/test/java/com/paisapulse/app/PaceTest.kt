@@ -35,6 +35,9 @@ class PaceTest {
     assertEquals(20, r.daysLeft)
     assertEquals(450_00L, r.perDay)
     assertTrue(Pace.line(r).startsWith("On track for ₹"))
+    val total = Pace.total(Pace.project(txns, { true }, emptyList(), month, hist, now, null), 9_300_00)!!
+    assertTrue(total, total.startsWith("At this rate ≈₹") && total.endsWith("· ₹9,300 last month"))
+    assertEquals(null, Pace.total(Pace.project(txns, food(), emptyList(), month, hist, at(11, 1, 1), null).copy(status = Status.TooEarly), null))
   }
 
   @Test fun fastSpendingHeadsOver() {
