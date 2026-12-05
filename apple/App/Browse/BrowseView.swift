@@ -93,9 +93,9 @@ struct BrowseView: View {
           HStack(spacing: 12) {
             CategoryBadge(icon: "arrow.down.circle.fill", color: "#34C759", size: 30)
             VStack(alignment: .leading, spacing: 1) {
-              Text(pi.connected ? "Install Build \(a.build) Now" : "Software Update").foregroundStyle(.primary)
+              Text(pi.connected ? "Install Build \(a.build) Now" : "Software Update").foregroundStyle(Color.primary)
               Text(pi.connected ? "Your Pi installs it over this one. Your data stays." : "Build \(a.build) is ready. Your data stays.")
-                .font(.footnote).foregroundStyle(.secondary)
+                .font(.footnote).foregroundStyle(Color.secondary)
             }
             Spacer()
             if pi.busy { ProgressView() }
@@ -192,12 +192,13 @@ struct FeatureRow: View {
   var body: some View {
     HStack(spacing: 12) {
       CategoryBadge(icon: item.icon, color: item.color, size: 30)
+      // Plain colours, not .primary/.secondary: inside a Button those resolve to the tint.
       VStack(alignment: .leading, spacing: 1) {
-        Text(item.title).foregroundStyle(.primary)
+        Text(item.title).foregroundStyle(Color.primary)
         Text(status?.text ?? item.subtitle)
           .font(.footnote)
           .foregroundStyle(toneColor)
-          .lineLimit(2)
+          .fixedSize(horizontal: false, vertical: true)
       }
     }
     .padding(.vertical, 1)
