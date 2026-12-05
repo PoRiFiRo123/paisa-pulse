@@ -74,7 +74,10 @@ import dev.chrisbanes.haze.hazeSource
 
 @Composable private fun Screen(tab: Tab, r: Route) {
   when (r) {
-    Route.Root -> when (tab) { Tab.Home -> HomeScreen(); Tab.Activity -> ActivityScreen(); Tab.Accounts -> AccountsScreen(); Tab.Settings -> SettingsScreen(); Tab.Search -> SearchScreen() }
+    Route.Root -> when (tab) { Tab.Home -> HomeScreen(); Tab.Activity -> ActivityScreen(); Tab.Accounts -> AccountsScreen(); Tab.Browse -> BrowseScreen(); Tab.Search -> SearchScreen() }
+    Route.Settings -> SettingsScreen()
+    Route.Shortcuts -> ShortcutsScreen()
+    is Route.SearchAll -> SearchScreen(r.query)
     is Route.TxnDetail -> TxnDetailScreen(r.id)
     is Route.AccountDetail -> AccountDetailScreen(r.id)
     Route.Insights -> InsightsScreen()

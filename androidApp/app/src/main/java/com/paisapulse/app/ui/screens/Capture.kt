@@ -45,6 +45,8 @@ import kotlin.coroutines.resume
   var sentence by remember { mutableStateOf("") }
   val voice = mode == "voice"
   val alerts = mode == "alerts"
+  // Using the feature retires its tip.
+  LaunchedEffect(mode) { if (voice) Tips.done(Tips.voice.id) else if (mode == "screenshot") Tips.done(Tips.screenshot.id) }
   fun context() = CaptureDrafts.context(Store.value, Prefs.lastAccountId.ifEmpty { null })
   fun looksLogged(d: CaptureDraft) = Store.value.liveTxns.any { it.amount == d.amount && Math.abs(it.occurredAt - d.occurredAt) <= 86_400_000L }
 
@@ -149,16 +151,11 @@ import kotlin.coroutines.resume
         }
       }
       group(footer = "Also: Quick Settings tile \"Say It\" (edit your tiles), the 🎤 on the home-screen widget, or long-press the app icon.") {
-        PRow("Add Say It to Home Screen", titleColor = C.accent, leading = { Icon2("mic.fill") }, onClick = {
-          val sc = androidx.core.content.pm.ShortcutInfoCompat.Builder(ctx, "say-it-pinned").setShortLabel("Say It")
-            .setIcon(androidx.core.graphics.drawable.IconCompat.createWithResource(ctx, android.R.drawable.ic_btn_speak_now))
-            .setIntent(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("paisapulse://capture?mode=voice"), ctx, com.paisapulse.app.MainActivity::class.java)).build()
-          if (!androidx.core.content.pm.ShortcutManagerCompat.requestPinShortcut(ctx, sc, null)) Ui.show("Your launcher doesn't allow adding shortcuts")
-        })
+        PRow("Add Say It to Home Screen", titleColor = C.accent, leading = { Icon2("mic.fill") }, onClick = { Widgets.pinSayIt(ctx) })
       }
       if (skipped.isNotEmpty()) item { Text("Didn't catch an amount in: ${skipped.joinToString(", ")}", style = T.footnote, color = C.secondary, modifier = Modifier.padding(horizontal = 32.dp)) }
     } else if (alerts) {
-      if (drafts.isEmpty()) item { EmptyHint("All caught up", "tray", "No bank messages waiting. Turn on auto-capture in Settings › Auto-capture.") }
+      if (drafts.isEmpty()) item { EmptyHint("All caught up", "tray", "No bank messages waiting. Turn on auto-capture in Browse › Auto-capture.") }
       else item { Text("From your bank messages. Tick the ones to add.", style = T.footnote, color = C.secondary, modifier = Modifier.padding(horizontal = 32.dp)) }
     } else {
       group(footer = if (unread > 0) "$unread screenshot${if (unread == 1) "" else "s"} had no amount we could read." else "Payment screens from GPay, PhonePe, Paytm, BHIM, CRED, Amazon Pay, WhatsApp, Navi or your bank. Read on this phone. Tip: share a screenshot straight from any UPI app to Paisa Pulse.") {

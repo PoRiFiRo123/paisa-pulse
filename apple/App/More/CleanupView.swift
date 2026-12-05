@@ -1,7 +1,7 @@
 import SwiftData
 import SwiftUI
 
-/// Settings › Data › Clean Up: periodic auto-delete of old transactions (folded into opening balances, backup first)
+/// Settings › Data › Clean Up Data (also found by Browse search): periodic auto-delete of old transactions (folded into opening balances, backup first)
 /// and Delete All Data. Same screen on Android (CleanupScreen).
 struct CleanupView: View {
   @AppStorage(PrefKey.autoCleanup, store: AppGroup.defaults) private var auto = "off"

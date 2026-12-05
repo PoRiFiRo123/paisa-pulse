@@ -1,5 +1,6 @@
 import SwiftData
 import SwiftUI
+import TipKit
 
 struct ActivityFilter: Equatable {
   var monthOffset = 0
@@ -62,6 +63,14 @@ struct ActivityView: View {
     let current = FilterPayload(filter, search: query)
 
     List(selection: $selection) {
+      // Typing a feature's name ("budgets", "split") offers the feature above the transactions.
+      let features: [FeatureIndex.Item] = selecting ? [] : FeatureIndex.strongMatches(query)
+      if !features.isEmpty {
+        Section("Features") { ForEach(features) { FeatureLink(item: $0) } }
+      }
+      if !selecting && query.isEmpty {
+        Section { TipView(RowActionsTip()) }
+      }
       if !saved.isEmpty {
         Section {
           ScrollView(.horizontal, showsIndicators: false) {
@@ -144,6 +153,9 @@ struct ActivityView: View {
           Button { filter.monthOffset += 1 } label: { Image(systemName: "chevron.right") }
             .disabled(filter.monthOffset >= 0).accessibilityLabel("Next month")
         }
+        ToolbarItem(placement: .topBarTrailing) {
+          Button("Select") { selecting = true }.disabled(rows.isEmpty)
+        }
         ToolbarItem(placement: .topBarTrailing) { filterMenu(lookups, canSave: !filter.isDefault || !query.isEmpty) }
       }
     }
@@ -214,11 +226,10 @@ struct ActivityView: View {
 
   private func filterMenu(_ lookups: Lookups, canSave: Bool) -> some View {
     Menu {
-      Button { selecting = true } label: { Label("Select", systemImage: "checkmark.circle") }
       if canSave {
         Button { filterName = ""; savingNew = true } label: { Label("Save Current Filter…", systemImage: "bookmark") }
+        Divider()
       }
-      Divider()
       Picker("Type", selection: $filter.type) {
         Text("All types").tag(TxnType?.none)
         ForEach(TxnType.allCases) { Text($0.label).tag(TxnType?.some($0)) }
@@ -269,8 +280,9 @@ enum Search {
   }
 }
 
-/// The search tab: everything, all months.
+/// Search everything, all months (Browse: "Search transactions for …").
 struct SearchView: View {
+  var initial = ""
   @Query(filter: #Predicate<Txn> { $0.deletedAt == nil }, sort: \Txn.occurredAt, order: .reverse) private var txns: [Txn]
   @Query private var accounts: [Account]
   @Query private var categories: [Category]
@@ -297,5 +309,6 @@ struct SearchView: View {
     }
     .navigationTitle("Search")
     .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
+    .task { if query.isEmpty { query = initial } }
   }
 }

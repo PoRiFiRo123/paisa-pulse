@@ -12,7 +12,7 @@ struct ForecastCard: View {
     VStack(alignment: .leading, spacing: 8) {
       HStack(alignment: .firstTextBaseline) {
         VStack(alignment: .leading, spacing: 2) {
-          Text("Likely by month-end").font(.subheadline).foregroundStyle(.secondary)
+          Text("Likely balance").font(.subheadline).foregroundStyle(.secondary)
           Text(Money.format(forecast.projected, hidden: hidden)).font(.system(size: 28, weight: .bold, design: .rounded)).rolling(forecast.projected)
             .foregroundStyle(forecast.projected < 0 ? Color.expense : .primary)
         }
@@ -90,7 +90,7 @@ struct TagsView: View {
       }
       ForEach(groups.keys.sorted(), id: \.self) { tag in
         let list = groups[tag] ?? []
-        NavigationLink { TagDetailView(tag: tag) } label: {
+        NavigationLink(value: NavRoute.tag(tag)) {
           HStack {
             Text("#\(tag)").foregroundStyle(Color.accentColor)
             Spacer()

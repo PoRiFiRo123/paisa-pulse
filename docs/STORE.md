@@ -23,7 +23,7 @@ Checked against the [app-store-compliance](https://github.com/mjmirza/app-store-
 >
 > Demo account for the sharing features: email `[REVIEW_EMAIL]`, password `[REVIEW_PASSWORD]`. It is already connected to a second demo user so the People and Inbox screens have content.
 >
-> Paths: Add (+) → Quick Add. Settings › Auto-capture → explains the optional Shortcuts automation (the "Log Bank Message" action queues a bank SMS for review; nothing is read without the user setting it up). Settings › Bills, Net Worth, Monthly Recap › Full Report (PDF).
+> Paths: Add (+) → Quick Add. Browse › Auto-capture → explains the optional Shortcuts automation (the "Log Bank Message" action queues a bank SMS for review; nothing is read without the user setting it up). Browse › Bills, Net Worth, Monthly Recap › Full Report (PDF).
 >
 > Contacts permission is used only on People › Find Friends from Contacts; numbers are hashed on the device. Camera is used only to scan a card (last 4 digits kept). No in-app purchases. No ads, no tracking.
 

@@ -109,11 +109,13 @@ fun dayLabel(d: LocalDate) = when (d) { LocalDate.now() -> "Today"; LocalDate.no
 
 object TxnOps {
   fun delete(t: Txn) {
+    Tips.done(Tips.rows.id)
     Store.update { db -> db.copy(transactions = db.transactions.map { if (it.id == t.id) it.copy(deletedAt = now()) else it }) }
     Services.refreshWidget()
     Ui.show("Deleted") { Store.update { db -> db.copy(transactions = db.transactions.map { if (it.id == t.id) it.copy(deletedAt = null) else it }) } }
   }
   fun duplicate(t: Txn) {
+    Tips.done(Tips.rows.id)
     val c = t.copy(id = newId(), occurredAt = now(), createdAt = now(), updatedAt = now(), splitShare = null, recurringId = null, source = "manual")
     Store.update { it.copy(transactions = it.transactions + c) }
     Ui.show("Duplicated") { Store.update { db -> db.copy(transactions = db.transactions.filterNot { it.id == c.id }) } }

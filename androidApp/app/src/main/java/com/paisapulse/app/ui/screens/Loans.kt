@@ -34,7 +34,7 @@ import java.time.LocalDate
     group(footer = "Still to come back to you, and still to pay back. Separate from split balances.") {
       SummaryCells("You lent" to (lent to C.income), "You borrowed" to (borrowed to C.expense))
     }
-    if (db.loans.isEmpty()) item { EmptyHint("Nothing lent or borrowed", "banknote.fill", "Lent a friend ₹5,000 or borrowed for a deposit? Keep track of it here with a due date.") }
+    if (db.loans.isEmpty()) item { EmptyHint("Nothing lent or borrowed", "banknote.fill", "Lent a friend ₹5,000 or borrowed for a deposit? Keep track of it here with a due date.", "Add One") { Ui.sheet = Sheet.LoanForm(null) } }
     if (open.isNotEmpty()) group("Open") { open.forEachIndexed { i, l -> if (i > 0) Divider(64.dp); LoanRow(l, db.loanPayments) } }
     if (closed.isNotEmpty()) group("Settled") { closed.forEachIndexed { i, l -> if (i > 0) Divider(64.dp); LoanRow(l, db.loanPayments) } }
   }

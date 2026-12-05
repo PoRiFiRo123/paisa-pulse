@@ -97,7 +97,7 @@ private fun plan(s: ImportSession, db: Db): ImportSession {
 private fun fileName(ctx: Context, uri: Uri): String =
   ctx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: "statement"
 
-/** Settings › Import Statement. Mirrors the iPhone ImportView. */
+/** Browse › Import Statement. Mirrors the iPhone ImportView. */
 @Composable fun ImportScreen(presetAccountId: String?) {
   val ctx = LocalContext.current
   val scope = rememberCoroutineScope()

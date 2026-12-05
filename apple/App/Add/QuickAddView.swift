@@ -1,5 +1,6 @@
 import SwiftData
 import SwiftUI
+import TipKit
 
 struct QuickAddView: View {
   let request: AddRequest
@@ -141,6 +142,7 @@ struct QuickAddView: View {
               .accessibilityLabel("Say It")
             Button { dismiss(); router.captureMode = "screenshot"; router.capture = true } label: { Image(systemName: "photo.on.rectangle") }
               .accessibilityLabel("Add from Screenshots")
+              .popoverTip(ScreenshotTip())
           }
         }
         ToolbarItem(placement: .confirmationAction) {
@@ -298,6 +300,8 @@ struct QuickAddView: View {
             ForEach(accounts.filter { $0.id != accountId }) { Text($0.displayName).tag(String?.some($0.id)) }
           }
         }
+        // Right under the account, above the keypad's edge: yesterday's spend gets yesterday's date.
+        DatePicker("Date", selection: $date, in: ...Date.now.addingTimeInterval(86_400 * 366))
         let accountCards = cards.filter { $0.accountId == accountId }
         if type != .income, !accountCards.isEmpty {
           Picker("Paid with", selection: $cardId) {
@@ -324,7 +328,6 @@ struct QuickAddView: View {
         }
         .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
         .accessibilityLabel("Payment method")
-        DatePicker("Date", selection: $date, in: ...Date.now.addingTimeInterval(86_400 * 366))
         HStack {
           Image(systemName: "number").foregroundStyle(.secondary)
           TextField("Tags (goa trip, work)", text: $tagText).textInputAutocapitalization(.never).autocorrectionDisabled()

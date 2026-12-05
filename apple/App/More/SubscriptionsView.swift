@@ -61,7 +61,7 @@ struct SubscriptionsView: View {
         ForEach(subs) { r in
           let on = Subscriptions.isActive(r)
           let payments = paid[r.id] ?? []
-          NavigationLink { RecurringFormView(rule: r) } label: {
+          NavigationLink(value: NavRoute.recurringRule(r.id)) {
             HStack(spacing: 12) {
               badge(r.payee, categoryId: r.categoryId, lookups)
               VStack(alignment: .leading, spacing: 2) {

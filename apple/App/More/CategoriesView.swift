@@ -1,5 +1,6 @@
 import SwiftData
 import SwiftUI
+import TipKit
 
 struct CategoriesView: View {
   @Query(sort: \Category.sortOrder) private var categories: [Category]
@@ -169,7 +170,10 @@ struct BudgetsView: View {
     List {
       if progress.isEmpty {
         EmptyHint(title: "No budgets", icon: "gauge.with.dots.needle.33percent",
-                  message: "Set a monthly limit for everything or for one category. You'll see where you're heading at your current rate, and get a nudge if a budget is heading over.")
+                  message: "Set a monthly limit for everything or for one category. You'll see where you're heading at your current rate, and get a nudge if a budget is heading over.",
+                  actionTitle: "Set a Budget") { adding = true }
+      } else {
+        Section { TipView(PaceTip()) }
       }
       ForEach(progress) { p in
         Button { editing = p.budget } label: { BudgetRow(progress: p, lookups: lookups, pace: paces[p.budget.id]).foregroundStyle(.primary) }
@@ -250,7 +254,7 @@ struct RecurringView: View {
         EmptyHint(title: "Nothing repeats yet", icon: "repeat", message: "Rent, SIPs, subscriptions: add them once and they log themselves.")
       }
       ForEach(rules) { r in
-        NavigationLink { RecurringFormView(rule: r) } label: {
+        NavigationLink(value: NavRoute.recurringRule(r.id)) {
           HStack {
             let c = r.categoryId.flatMap { lookups.categories[$0] }
             CategoryBadge(icon: c?.icon ?? "repeat", color: c?.color ?? "#8E8E93")

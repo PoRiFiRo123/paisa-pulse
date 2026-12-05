@@ -41,7 +41,7 @@ import java.util.Locale
   Column(Modifier.fillMaxWidth().padding(16.dp)) {
     Row(verticalAlignment = Alignment.Bottom) {
       Column(Modifier.weight(1f)) {
-        Text("Likely by month-end", style = T.subhead, color = C.secondary)
+        Text("Likely balance", style = T.subhead, color = C.secondary)
         RollingText(Money.format(f.projected, hidden), T.amount(28, FontWeight.Bold), if (f.projected < 0) C.expense else C.label)
       }
       Column(horizontalAlignment = Alignment.End) {

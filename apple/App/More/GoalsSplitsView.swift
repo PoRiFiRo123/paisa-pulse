@@ -10,7 +10,8 @@ struct GoalsView: View {
   var body: some View {
     List {
       if goals.isEmpty {
-        EmptyHint(title: "No goals yet", icon: "target", message: "A trip, a new phone, an emergency fund. Save towards it bit by bit.")
+        EmptyHint(title: "No goals yet", icon: "target", message: "A trip, a new phone, an emergency fund. Save towards it bit by bit.",
+                  actionTitle: "Add a Goal") { adding = true }
       }
       ForEach(goals.filter { $0.archivedAt == nil }) { g in
         Button { editing = g } label: { GoalRow(goal: g).foregroundStyle(.primary) }

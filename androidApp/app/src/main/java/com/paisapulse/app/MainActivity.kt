@@ -13,7 +13,6 @@ import androidx.fragment.app.FragmentActivity
 import com.paisapulse.app.data.Prefs
 import com.paisapulse.app.ui.PaisaTheme
 import com.paisapulse.app.ui.Root
-import com.paisapulse.app.ui.Tab
 import com.paisapulse.app.ui.Ui
 import com.paisapulse.app.work.Demo
 import com.paisapulse.app.work.Services
@@ -24,9 +23,10 @@ class MainActivity : FragmentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
-    // Screenshot automation (CI): --ez PaisaDemo true --es PaisaTab activity --ez PaisaAdd true
-    if (intent.getBooleanExtra("PaisaDemo", false)) Demo.seed()
-    intent.getStringExtra("PaisaTab")?.let { t -> Ui.tab = Tab.entries.firstOrNull { it.name.equals(t, true) } ?: Tab.Home }
+    // Screenshot automation (CI): --ez PaisaDemo true --es PaisaTab activity|browse|settings --ez PaisaAdd true --ez PaisaTips true
+    if (intent.getBooleanExtra("PaisaDemo", false)) { Demo.seed(); com.paisapulse.app.ui.Tips.hideAll = true }
+    if (intent.getBooleanExtra("PaisaTips", false)) com.paisapulse.app.ui.Tips.showAll()
+    intent.getStringExtra("PaisaTab")?.let { t -> Ui.handle(android.net.Uri.parse("paisapulse://tab/$t")) }
     if (intent.getBooleanExtra("PaisaAdd", false)) Ui.sheet = com.paisapulse.app.ui.Sheet.Add()
     Ui.handle(intent?.data)
     Ui.handleShare(intent)

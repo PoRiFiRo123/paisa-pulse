@@ -40,20 +40,13 @@ import java.io.File
   var checking by remember { mutableStateOf(false) }
   var upToDate by remember { mutableStateOf(false) }
   LaunchedEffect(Unit) { if (!BuildConfig.STORE_BUILD) Updates.check() }
-  PScreen("Settings") {
-    group { AccountRow() }
+  // Preferences only: every feature lives in Browse (this screen is pushed from there).
+  PScreen("Settings", back = true) {
     Updates.available?.takeIf { !BuildConfig.STORE_BUILD }?.let { u ->
       group(footer = "Downloads the new APK. Open it to install over this one. Your data stays.") {
         PRow("Software Update", leading = { Badge("arrow.down.circle.fill", "#34C759") }, value = "Build ${u.build}", chevron = true,
           onClick = { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u.apk ?: u.page))) })
       }
-    }
-    group {
-      PRow("Home Screen", leading = { Badge("square.grid.2x2.fill", "#5E5CE6") }, chevron = true, onClick = { Ui.sheet = Sheet.HomeLayout })
-    }
-    group(footer = "Turn bank SMS and payment notifications into transactions.") {
-      PRow("Auto-capture", value = if (Prefs.autoCapture) "On" else "Off", leading = { Badge("message.badge.filled.fill", "#34C759") }, chevron = true,
-        onClick = { Ui.push(Route.AutoCapture) })
     }
     group("Appearance") {
       PickerRow("Theme", listOf("system" to "System", "light" to "Light", "dark" to "Dark"), Prefs.theme, leading = { Badge("circle.lefthalf.filled", "#5856D6") }) { Prefs.set("theme", it) }
@@ -62,35 +55,18 @@ import java.io.File
         Box(Modifier.size(18.dp).background(C.accent, androidx.compose.foundation.shape.CircleShape))
       }
       Divider(56.dp)
-      PRow("App icon", leading = { Badge("square.grid.2x2.fill", "#007AFF") }, chevron = true, onClick = { Ui.push(Route.AppIcon) }) {
+      PRow("App icon", leading = { Badge("app.badge.fill", "#007AFF") }, chevron = true, onClick = { Ui.push(Route.AppIcon) }) {
         androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(AppIcons.preview(AppIcons.current(ctx))), null,
           modifier = Modifier.size(28.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(7.dp)))
       }
+      Divider(56.dp)
+      PRow("Home Screen", leading = { Badge("square.grid.2x2.fill", "#5E5CE6") }, chevron = true, onClick = { Ui.sheet = Sheet.HomeLayout })
     }
     group("Money") {
       PRow("Categories", leading = { Badge("square.grid.2x2.fill", "#FF9500") }, chevron = true, onClick = { Ui.push(Route.Categories) })
-      Divider(56.dp); PRow("Budgets", leading = { Badge("gauge.with.dots.needle.33percent", "#5E5CE6") }, chevron = true, onClick = { Ui.push(Route.Budgets) })
-      Divider(56.dp); PRow("Bills", leading = { Badge("calendar.badge.clock", "#FF3B30") }, chevron = true, onClick = { Ui.push(Route.Bills) })
-      Divider(56.dp); PRow("Recurring", leading = { Badge("repeat", "#30B0C7") }, chevron = true, onClick = { Ui.push(Route.Recurring) })
-      Divider(56.dp); PRow("Subscriptions", leading = { Badge("creditcard.and.123", "#32ADE6") }, chevron = true, onClick = { Ui.push(Route.Subscriptions) })
-      Divider(56.dp); PRow("Templates", leading = { Badge("bolt.fill", "#FF9500") }, chevron = true, onClick = { Ui.push(Route.Templates) })
-      Divider(56.dp); PRow("Goals", leading = { Badge("target", "#1E9E5A") }, chevron = true, onClick = { Ui.push(Route.Goals) })
-      Divider(56.dp); PRow("Splits", leading = { Badge("person.2.fill", "#007AFF") }, chevron = true, onClick = { Ui.push(Route.Splits) })
-      Divider(56.dp); PRow("Lent & Borrowed", leading = { Badge("banknote.fill", "#E5484D") }, chevron = true, onClick = { Ui.push(Route.Loans) })
+      Divider(56.dp); PRow("Main Currency", leading = { Badge("banknote.fill", "#34C759") }, value = Prefs.baseCurrency, chevron = true, onClick = { Ui.push(Route.MainCurrency) })
       Divider(56.dp); PickerRow("Month starts on", (1..28).map { it to ordinal(it) }, Prefs.monthStartDay, leading = { Badge("calendar", "#FF3B30") }) { Prefs.set("monthStartDay", it) }
       Divider(56.dp); PickerRow("Week starts on", listOf(1 to "Sunday", 2 to "Monday"), Prefs.weekStartDay, leading = { Badge("calendar.day.timeline.left", "#FF9500") }) { Prefs.set("weekStartDay", it) }
-    }
-    group("See") {
-      PRow("Planning", leading = { Badge("airplane", "#2563EB") }, chevron = true, onClick = { Ui.push(Route.Planning) })
-      Divider(56.dp)
-      PRow("Insights", leading = { Badge("chart.bar.xaxis", "#AF52DE") }, chevron = true, onClick = { Ui.push(Route.Insights) })
-      Divider(56.dp); PRow("Ask", subtitle = "Questions about your money, on this phone", leading = { Badge("sparkles", "#5E5CE6") }, chevron = true, onClick = { Ui.push(Route.Ask()) })
-      Divider(56.dp); PRow("Calendar", leading = { Badge("calendar", "#FF2D55") }, chevron = true, onClick = { Ui.push(Route.Calendar) })
-      Divider(56.dp); PRow("Net Worth", leading = { Badge("chart.line.uptrend.xyaxis", "#34C759") }, chevron = true, onClick = { Ui.push(Route.NetWorth) })
-      Divider(56.dp); PRow("Monthly Recap", leading = { Badge("sparkles", "#5E5CE6") }, chevron = true, onClick = { Ui.push(Route.Recap(-1)) })
-      Divider(56.dp); PRow("Tags", leading = { Badge("number", "#8E8E93") }, chevron = true, onClick = { Ui.push(Route.Tags) })
-      Divider(56.dp); PRow("Currency Converter", leading = { Badge("dollarsign.arrow.circlepath", "#30B0C7") }, chevron = true, onClick = { Ui.push(Route.Converter) })
-      Divider(56.dp); PRow("Main Currency", leading = { Badge("banknote.fill", "#34C759") }, value = Prefs.baseCurrency, chevron = true, onClick = { Ui.push(Route.MainCurrency) })
     }
     group("Notifications", footer = "Budget alerts at 80% and 100%. Bill reminders 3 days before a card's due day.") {
       ToggleRow("Budget alerts", Prefs.notifyBudgets, leading = { Badge("bell.badge.fill", "#FF9500") }) { notif("notifyBudgets", it) }
@@ -102,18 +78,15 @@ import java.io.File
       Divider(56.dp); ToggleRow("Hide amounts", Prefs.hideAmounts, leading = { Badge("eye.slash.fill", "#8E8E93") }) { Prefs.set("hideAmounts", it) }
       Divider(56.dp); ToggleRow("Merchant logos", Prefs.merchantLogos, leading = { Badge("photo", "#FF9500") }) { Prefs.set("merchantLogos", it) }
     }
-    group("Data") {
-      PRow("Import Statement", leading = { Badge("doc.text.viewfinder", "#007AFF") }, chevron = true, onClick = { Ui.push(Route.Import()) })
-      Divider(56.dp); PRow("Add from Screenshots", leading = { Badge("photo.on.rectangle", "#AF52DE") }, chevron = true, onClick = { Ui.push(Route.Capture("screenshot")) })
-      Divider(56.dp); PRow("Say It (voice)", leading = { Badge("mic.fill", "#FF2D55") }, chevron = true, onClick = { Ui.push(Route.Capture("voice")) })
-      Divider(56.dp); PRow("Clean Up Data", leading = { Badge("trash.fill", "#8E8E93") }, chevron = true, onClick = { Ui.push(Route.Cleanup) })
-      Divider(56.dp); PRow("Backup & Restore", leading = { Badge("externaldrive.fill", "#5E5CE6") }, chevron = true, onClick = { Ui.push(Route.Backup) })
+    group("Data", footer = "Budgets, splits, imports and the rest are in Browse.") {
+      PRow("Backup & Restore", leading = { Badge("externaldrive.fill", "#5E5CE6") }, chevron = true, onClick = { Ui.push(Route.Backup) })
       Divider(56.dp); PRow("Export CSV", leading = { Badge("tablecells.fill", "#1E9E5A") }, onClick = {
         val dir = File(ctx.cacheDir, "share").apply { mkdirs() }
         val f = File(dir, "paisa-pulse-transactions.csv").apply { writeText(BackupOps.csv(Store.value)) }
         val uri = FileProvider.getUriForFile(ctx, "com.paisapulse.app.files", f)
         ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/csv").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Export CSV"))
       })
+      Divider(56.dp); PRow("Clean Up Data", leading = { Badge("trash.fill", "#8E8E93") }, chevron = true, onClick = { Ui.push(Route.Cleanup) })
     }
     item {
       Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {

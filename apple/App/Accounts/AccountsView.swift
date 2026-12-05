@@ -25,7 +25,7 @@ struct AccountsView: View {
           Text("Net worth").font(.subheadline).foregroundStyle(.secondary)
           Text(Money.format(net, hidden: hidden)).font(.system(size: 36, weight: .bold, design: .rounded)).monospacedDigit().rolling(net)
             .foregroundStyle(net < 0 ? Color.expense : .primary)
-          NavigationLink { NetWorthView() } label: {
+          NavigationLink(value: NavRoute.netWorth) {
             Label("Net worth over time", systemImage: "chart.line.uptrend.xyaxis").font(.subheadline.weight(.medium))
           }
         }

@@ -35,6 +35,33 @@ enum NavRoute: Hashable {
   case loan(String)
   case group(String)
   case friend(String, group: String? = nil)
+  // Browse (the features hub) and Settings: every screen they open is a value route, so nothing in their stacks
+  // mixes the two link styles.
+  case settings
+  case shortcuts
+  case categories
+  case recurring
+  case recurringRule(String)
+  case subscriptions
+  case templates
+  case goals
+  case netWorth
+  case tags
+  case tag(String)
+  case converter
+  case mainCurrency
+  case importStatement
+  case backup
+  case cleanup
+  case autoCapture
+  /// Your Paisa Pulse account (sign in, profile).
+  case profile
+  case people
+  case accentColor
+  case appIcon
+  case homeLayout
+  /// Transactions from every month that match (Browse: "Search transactions for …").
+  case searchAll(String)
 }
 
 extension View {
@@ -68,6 +95,29 @@ struct NavRouteView: View {
     case .loan(let id): LoanByID(id: id)
     case .group(let id): GroupByID(id: id)
     case .friend(let id, let group): FriendByID(id: id, groupId: group)
+    case .settings: SettingsView()
+    case .shortcuts: ShortcutsView()
+    case .categories: CategoriesView()
+    case .recurring: RecurringView()
+    case .recurringRule(let id): RecurringByID(id: id)
+    case .subscriptions: SubscriptionsView()
+    case .templates: TemplatesView()
+    case .goals: GoalsView()
+    case .netWorth: NetWorthView()
+    case .tags: TagsView()
+    case .tag(let t): TagDetailView(tag: t)
+    case .converter: ConverterView()
+    case .mainCurrency: MainCurrencyView()
+    case .importStatement: ImportView()
+    case .backup: BackupView()
+    case .cleanup: CleanupView()
+    case .autoCapture: AutoCaptureView()
+    case .profile: AccountView()
+    case .people: PeopleView()
+    case .accentColor: AppearanceColorsView()
+    case .appIcon: AppIconPickerView()
+    case .homeLayout: HomeLayoutView()
+    case .searchAll(let q): SearchView(initial: q)
     }
   }
 }
@@ -93,6 +143,12 @@ private struct TxnByID: View {
   @Query private var found: [Txn]
   init(id: String) { _found = Query(filter: #Predicate<Txn> { $0.id == id && $0.deletedAt == nil }) }
   var body: some View { if let t = found.first { TransactionDetailView(txn: t) } else { Gone(text: "This transaction was deleted") } }
+}
+
+private struct RecurringByID: View {
+  @Query private var found: [RecurringRule]
+  init(id: String) { _found = Query(filter: #Predicate<RecurringRule> { $0.id == id }) }
+  var body: some View { if let r = found.first { RecurringFormView(rule: r) } else { Gone(text: "This was deleted") } }
 }
 
 private struct TripByID: View {

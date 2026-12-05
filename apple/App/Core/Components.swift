@@ -1,5 +1,6 @@
 import SwiftData
 import SwiftUI
+import TipKit
 
 /// Rounded square with a white SF Symbol, like Settings icons.
 struct CategoryBadge: View {
@@ -164,6 +165,7 @@ extension View {
 
 enum TxnOps {
   static func delete(_ t: Txn, context: ModelContext, router: Router) {
+    RowActionsTip().invalidate(reason: .actionPerformed)
     t.deletedAt = .now
     try? context.save()
     WidgetRefresh.now()
@@ -175,6 +177,7 @@ enum TxnOps {
   }
 
   static func duplicate(_ t: Txn, context: ModelContext, router: Router) {
+    RowActionsTip().invalidate(reason: .actionPerformed)
     let copy = Txn(type: t.type, amount: t.amount, accountId: t.accountId, toAccountId: t.toAccountId,
                    categoryId: t.categoryId, payee: t.payee, note: t.note, occurredAt: .now)
     context.insert(copy)
@@ -209,11 +212,25 @@ struct DayHeader: View {
 }
 
 /// Empty state built on the system's ContentUnavailableView.
+/// What will be here and why; with `actionTitle`, a button to make the first one.
 struct EmptyHint: View {
   let title: String
   let icon: String
   let message: String
+  var actionTitle: String? = nil
+  var action: (() -> Void)? = nil
+
   var body: some View {
-    ContentUnavailableView(title, systemImage: icon, description: Text(message))
+    if let actionTitle, let action {
+      ContentUnavailableView {
+        Label(title, systemImage: icon)
+      } description: {
+        Text(message)
+      } actions: {
+        Button(actionTitle, action: action).buttonStyle(.borderedProminent)
+      }
+    } else {
+      ContentUnavailableView(title, systemImage: icon, description: Text(message))
+    }
   }
 }

@@ -58,7 +58,7 @@ struct AddPeopleSheet: View {
 
       Section {
         if !cloud.signedIn {
-          Button { dismiss(); router.tab = .settings; router.popToRoot.toggle() } label: {
+          Button { dismiss(); router.tab = .browse; router.popToRoot.toggle(); router.route = .profile } label: {
             Label("Sign in to find people by username", systemImage: "person.crop.circle")
           }
         } else if term.count < 2 {

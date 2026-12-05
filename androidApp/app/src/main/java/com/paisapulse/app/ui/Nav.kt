@@ -11,7 +11,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-enum class Tab { Home, Activity, Accounts, Settings, Search }
+/** The four tabs. Browse is the features hub (Settings is inside it); Search is kept for old links. */
+enum class Tab { Home, Activity, Accounts, Browse, Search }
 
 sealed interface Route {
   data object Root : Route
@@ -54,6 +55,12 @@ sealed interface Route {
   data class InsightsFor(val kind: String) : Route
   /** Ask about your money, optionally with a question already asked (Siri on iPhone, the widget, deep link). */
   data class Ask(val question: String? = null) : Route
+  /** Preferences, reached from Browse (the gear, or its last row). */
+  data object Settings : Route
+  /** Quick Settings tiles, the widget and home-screen shortcuts, each a tap to add. */
+  data object Shortcuts : Route
+  /** Transactions from every month that match (Browse: "Search transactions for …"). */
+  data class SearchAll(val query: String) : Route
 }
 
 sealed interface Sheet {
@@ -124,7 +131,7 @@ object Ui {
     when (uri.host) {
       "add" -> sheet = Sheet.Add(TxnType.of(uri.getQueryParameter("type")))
       "capture" -> { tab = Tab.Home; stacks.getValue(Tab.Home).add(Route.Capture(uri.getQueryParameter("mode") ?: "screenshot")) }
-      "invite" -> { tab = Tab.Settings; stacks.getValue(Tab.Settings).add(Route.People(uri.getQueryParameter("c"))) }
+      "invite" -> { tab = Tab.Browse; stacks.getValue(Tab.Browse).add(Route.People(uri.getQueryParameter("c"))) }
       // paisapulse://open/insights?period=week, /bills, /budgets, /loans, /loan?id=…, /splits, /inbox (notifications)
       "open" -> {
         val r: Route? = when (uri.lastPathSegment) {
@@ -137,7 +144,14 @@ object Ui {
         }
         if (r != null) { sheet = null; tab = Tab.Home; stacks.getValue(Tab.Home).apply { clear(); add(Route.Root); add(r) } }
       }
-      "tab" -> tab = when (uri.lastPathSegment) { "activity" -> Tab.Activity; "accounts" -> Tab.Accounts; "settings" -> Tab.Settings; "search" -> Tab.Activity; else -> Tab.Home }
+      "tab" -> when (uri.lastPathSegment) {
+        "activity", "search" -> tab = Tab.Activity
+        "accounts" -> tab = Tab.Accounts
+        "browse" -> tab = Tab.Browse
+        // Settings lives in Browse now.
+        "settings" -> { tab = Tab.Browse; stacks.getValue(Tab.Browse).apply { clear(); add(Route.Root); add(Route.Settings) } }
+        else -> tab = Tab.Home
+      }
     }
   }
 }

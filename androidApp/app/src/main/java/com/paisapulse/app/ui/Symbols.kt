@@ -71,6 +71,7 @@ object Sym {
     "person.crop.circle" to Icons.Rounded.AccountCircle, "person.crop.circle.fill" to Icons.Rounded.AccountCircle,
     "person.crop.circle.badge.plus" to Icons.Rounded.PersonAdd, "person.crop.circle.badge.checkmark" to Icons.Rounded.HowToReg, "checkmark.seal.fill" to Icons.Rounded.Verified, "link" to Icons.Rounded.Link,
     "icloud" to Icons.Rounded.Cloud, "cloud.fill" to Icons.Rounded.Cloud,
+    "apps.iphone" to Icons.Rounded.Widgets, "app.badge.fill" to Icons.Rounded.Apps, "hand.tap.fill" to Icons.Rounded.TouchApp,
   )
   fun of(name: String?): ImageVector = name?.let { map[it] } ?: Icons.Rounded.Sell
 }
