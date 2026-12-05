@@ -146,8 +146,12 @@ import java.time.temporal.ChronoUnit
   val p = Budgets.progress(db.budgets, budgetTxns, l.categories, month, week)
   val paces = Pace.forBudgets(p, budgetTxns, db.recurringRules, l.categories, month, week, System.currentTimeMillis())
   PScreen("Budgets", back = true, actions = { GlassIcon("plus", "Add budget") { Ui.sheet = Sheet.BudgetForm(null) } }) {
-    if (p.isEmpty()) item { EmptyHint("No budgets", "gauge.with.dots.needle.33percent", "Set a monthly limit for everything or for one category. You'll see where you're heading at your current rate, and get a nudge if a budget is heading over.") }
-    else group(footer = "The tick on each bar is where you'll land at your current rate: spending so far, bills still due and your usual pace. Tap a budget to change or delete it.") {
+    if (p.isEmpty()) item {
+      EmptyHint("No budgets", "gauge.with.dots.needle.33percent", "Set a monthly limit for everything or for one category. You'll see where you're heading at your current rate, and get a nudge if a budget is heading over.",
+        "Set a Budget") { Ui.sheet = Sheet.BudgetForm(null) }
+    }
+    else item { InlineTip(Tips.pace) }
+    if (p.isNotEmpty()) group(footer = "The tick on each bar is where you'll land at your current rate: spending so far, bills still due and your usual pace. Tap a budget to change or delete it.") {
       p.forEachIndexed { i, x -> if (i > 0) Divider(); BudgetRow(x, l, paces[x.budget.id]) }
     }
   }
@@ -173,7 +177,7 @@ import java.time.temporal.ChronoUnit
   val db by Store.db.collectAsState()
   PScreen("Goals", back = true, actions = { GlassIcon("plus", "Add goal") { Ui.sheet = Sheet.GoalForm(null) } }) {
     val goals = db.goals.filter { it.archivedAt == null }
-    if (goals.isEmpty()) item { EmptyHint("No goals yet", "target", "A trip, a new phone, an emergency fund. Save towards it bit by bit.") }
+    if (goals.isEmpty()) item { EmptyHint("No goals yet", "target", "A trip, a new phone, an emergency fund. Save towards it bit by bit.", "Add a Goal") { Ui.sheet = Sheet.GoalForm(null) } }
     else group { goals.forEachIndexed { i, g -> if (i > 0) Divider(64.dp); GoalRow(g) } }
   }
 }

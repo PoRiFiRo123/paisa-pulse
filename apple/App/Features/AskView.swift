@@ -1,5 +1,6 @@
 import SwiftData
 import SwiftUI
+import TipKit
 #if canImport(FoundationModels)
 import FoundationModels
 #endif
@@ -96,6 +97,7 @@ struct AskView: View {
     }
     .navigationTitle("Ask")
     .onAppear {
+      VoiceTip().invalidate(reason: .actionPerformed)
       speech.onFinish = { said in q = said; run() }
       if let initial, !initial.isEmpty, answer == nil { q = initial; run() } else if initial == nil { focused = true }
     }

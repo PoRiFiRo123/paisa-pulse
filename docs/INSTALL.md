@@ -5,7 +5,7 @@ Downloads: [latest release](https://github.com/PoRiFiRo123/paisa-pulse/releases/
 ## Android
 1. On the phone, open the latest release and tap **PaisaPulse.apk**.
 2. Allow your browser to install apps when Android asks (one time).
-3. Updates: Paisa Pulse shows **Software Update** in Settings; tap it, open the downloaded APK, and it
+3. Updates: Paisa Pulse shows **Software Update** at the top of Browse (and in Settings); tap it, open the downloaded APK, and it
    installs over the old one. Your data stays.
 
 ## iPhone (free Apple ID)

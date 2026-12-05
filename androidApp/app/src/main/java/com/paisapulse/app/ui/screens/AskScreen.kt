@@ -34,6 +34,7 @@ import com.paisapulse.app.ui.*
   val l = remember(db) { Lookups(db) }
   var q by remember { mutableStateOf(initial ?: "") }
   var asked by remember { mutableStateOf(initial) }
+  LaunchedEffect(Unit) { Tips.done(Tips.voice.id) }
   val data = remember(db) {
     Ask.Data(db.liveTxns, db.categories, db.accounts, db.budgets, db.friends, db.splitEntries, db.loans, db.loanPayments, db.recurringRules)
   }

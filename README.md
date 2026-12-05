@@ -83,7 +83,7 @@ Get both from the [latest release](https://github.com/PoRiFiRo123/paisa-pulse/re
 
 | | How |
 |---|---|
-| **Android** | Download `PaisaPulse.apk` on the phone and open it. Updates install over the old app from Settings › Software Update. |
+| **Android** | Download `PaisaPulse.apk` on the phone and open it. Updates install over the old app from Browse › Software Update. |
 | **iPhone** | Free Apple ID, no paid developer account: install `PaisaPulse.ipa` over USB with [iloader](https://github.com/nab138/iloader) (or Sideloadly), and reinstall once a week. It uses all 3 free app slots (app, widget, share extension). |
 
 Full steps are in [docs/INSTALL.md](docs/INSTALL.md).

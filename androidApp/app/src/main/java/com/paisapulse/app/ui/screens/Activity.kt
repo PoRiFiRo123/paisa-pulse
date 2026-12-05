@@ -106,12 +106,16 @@ object Search {
         Text("Done", style = T.body.copy(fontWeight = FontWeight.SemiBold), color = C.accent,
           modifier = Modifier.glass(CircleShape).combinedClickableCompat({ selecting = false; selection = emptySet() }, {}).padding(horizontal = 16.dp, vertical = 11.dp))
       } else {
+        // Select is a visible button, as on iPhone (it used to hide in the filter menu).
+        if (rows.isNotEmpty()) Text("Select", style = T.body, color = C.accent,
+          modifier = Modifier.glass(CircleShape).combinedClickableCompat({ selecting = true }, {}).padding(horizontal = 16.dp, vertical = 11.dp))
         Box {
           GlassIcon("line.3.horizontal.decrease", "Filters", tint = if (!isDefault) C.expense else C.accent) { filters = true }
           DropdownMenu(filters, { filters = false }, modifier = Modifier.background(C.card)) {
-            DropdownMenuItem({ Text("Select", style = T.body) }, { filters = false; selecting = true }, leadingIcon = { Icon(Sym.of("checkmark.circle"), null) })
-            if (!isDefault || q.isNotBlank()) DropdownMenuItem({ Text("Save Current Filter…", style = T.body) }, { filters = false; savingNew = true }, leadingIcon = { Icon(Sym.of("bookmark"), null) })
-            HorizontalDivider(color = C.separator)
+            if (!isDefault || q.isNotBlank()) {
+              DropdownMenuItem({ Text("Save Current Filter…", style = T.body) }, { filters = false; savingNew = true }, leadingIcon = { Icon(Sym.of("bookmark"), null) })
+              HorizontalDivider(color = C.separator)
+            }
             Text("Type", style = T.footnote, color = C.secondary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
             (listOf<TxnType?>(null) + TxnType.entries).forEach { v ->
               DropdownMenuItem({ Text(v?.label ?: "All types", style = T.body) }, { type = v }, trailingIcon = { if (type == v) Icon(Sym.of("checkmark"), null, tint = C.accent) })
@@ -132,6 +136,10 @@ object Search {
       }
     }) {
       if (!selecting) item { SearchField(q, { q = it }, "Payee, note, category, amount") }
+      // Typing a feature's name ("budgets", "split") offers the feature above the transactions.
+      val features = if (selecting) emptyList<FeatureIndex.Item>() else FeatureIndex.strongMatches(q)
+      if (features.isNotEmpty()) group("Features") { features.forEachIndexed { i, f -> if (i > 0) Divider(58.dp); FeatureRow(f) } }
+      if (!selecting && q.isEmpty()) item { InlineTip(Tips.rows) }
       if (saved.isNotEmpty() && !selecting) item {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           saved.forEach { f ->
@@ -232,12 +240,13 @@ object Search {
   }
 }
 
-@Composable fun SearchScreen() {
+/** Search everything, all months (Browse: "Search transactions for …"). */
+@Composable fun SearchScreen(initial: String = "") {
   val db by Store.db.collectAsState()
   val l = remember(db) { Lookups(db) }
-  var q by remember { mutableStateOf("") }
+  var q by remember { mutableStateOf(initial) }
   val results = if (q.isBlank()) emptyList() else db.liveTxns.filter { Search.matches(it, q, l) }.sortedByDescending { it.occurredAt }.take(200)
-  PScreen("Search") {
+  PScreen("Search", back = initial.isNotEmpty()) {
     item { SearchField(q, { q = it }, "Search everything") }
     when {
       q.isBlank() -> item { EmptyHint("Search everything", "magnifyingglass", "Swiggy, rent, 499, a note… across every month.") }

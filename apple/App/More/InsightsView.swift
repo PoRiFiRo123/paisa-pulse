@@ -122,7 +122,7 @@ struct InsightsView: View {
 
       if kind == .month && offset == 0 {
         let f = Forecast.monthEnd(accounts: accounts, txns: txns, valuations: valuations, rules: rules, month: range)
-        Section("Month-end forecast") { ForecastCard(forecast: f, hidden: false) }
+        Section("Balance at month end") { ForecastCard(forecast: f, hidden: false) }
       }
       if kind == .month {
         Section { NavigationLink(value: NavRoute.recap(offset == 0 ? -1 : offset)) { Label("Monthly Recap", systemImage: "sparkles") } }

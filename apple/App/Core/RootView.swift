@@ -59,6 +59,10 @@ struct RootView: View {
 
 struct MainTabs: View {
   @Environment(Router.self) private var router
+  @Environment(\.scenePhase) private var phase
+  @State private var updates = UpdateChecker.shared
+  @State private var cloud = Cloud.shared
+  @State private var alerts = 0
 
   var body: some View {
     @Bindable var router = router
@@ -71,16 +75,25 @@ struct MainTabs: View {
       Tab("Home", systemImage: "house.fill", value: AppTab.home) { TabStack(tab: .home, content: HomeView()) }
       Tab("Activity", systemImage: "list.bullet.rectangle.fill", value: AppTab.activity) { TabStack(tab: .activity, content: ActivityView()) }
       Tab("Accounts", systemImage: "creditcard.fill", value: AppTab.accounts) { TabStack(tab: .accounts, content: AccountsView()) }
-      Tab("Settings", systemImage: "gearshape.fill", value: AppTab.settings) { TabStack(tab: .settings, content: SettingsView()) }
+      // Every feature, with Settings inside; the badge counts what's waiting for you there.
+      Tab("Browse", systemImage: "square.grid.2x2.fill", value: AppTab.browse) { TabStack(tab: .browse, content: BrowseView()) }
+        .badge(waiting)
       Tab("Add", systemImage: "plus", value: AppTab.search, role: .search) { Color.clear }
     }
     .modifier(TabBarMinimize())
+    .task { _ = await updates.check() }
+    .onAppear { alerts = PendingAlerts.all().count }
+    .onChange(of: phase) { _, p in if p == .active { alerts = PendingAlerts.all().count } }
+    .onChange(of: router.capture) { _, open in if !open { alerts = PendingAlerts.all().count } }
     .sheet(item: $router.add) { request in
       QuickAddView(request: request)
     }
     .sheet(isPresented: $router.capture) { NavigationStack { CaptureView(mode: router.captureMode) } }
     .sheet(item: $router.request) { r in NavigationStack { RequestView(request: r) } }
   }
+
+  /// Things waiting in Browse: shared items in the Inbox, bank messages to review, a new build.
+  private var waiting: Int { cloud.badge + alerts + (updates.available == nil ? 0 : 1) }
 }
 
 /// One tab's navigation. Tapping the selected tab again goes back to its first screen.

@@ -36,6 +36,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -139,8 +141,11 @@ fun PScreen(
   }
 }
 
-@Composable fun GlassIcon(sym: String, label: String, tint: Color = C.accent, onClick: () -> Unit) {
-  Box(Modifier.size(44.dp).glass().clickable(onClickLabel = label, onClick = onClick), contentAlignment = Alignment.Center) {
+@OptIn(ExperimentalFoundationApi::class)
+@Composable fun GlassIcon(sym: String, label: String, tint: Color = C.accent, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
+  val m = if (onLongClick == null) Modifier.clickable(onClickLabel = label, onClick = onClick)
+    else Modifier.combinedClickable(onClickLabel = label, onClick = onClick, onLongClick = onLongClick)
+  Box(Modifier.size(44.dp).glass().then(m), contentAlignment = Alignment.Center) {
     Icon(Sym.of(sym), label, tint = tint, modifier = Modifier.size(22.dp))
   }
 }
@@ -231,7 +236,13 @@ fun PRow(
 /** Floating Liquid Glass tab bar with the round + beside it, where the thumb is (iOS 26 layout). */
 @Composable fun TabBar() {
   val tabs = listOf(Tab.Home to ("house.fill" to "Home"), Tab.Activity to ("list.bullet.rectangle.fill" to "Activity"),
-    Tab.Accounts to ("creditcard.fill" to "Accounts"), Tab.Settings to ("gearshape.fill" to "Settings"))
+    Tab.Accounts to ("creditcard.fill" to "Accounts"), Tab.Browse to ("square.grid.2x2.fill" to "Browse"))
+  // Things waiting in Browse: shared items in the Inbox, bank messages to review, a new build (same count as iPhone).
+  val alerts by com.paisapulse.app.work.AlertQueue.count.collectAsState()
+  val inbox = com.paisapulse.app.cloud.Cloud.me?.let { me ->
+    com.paisapulse.app.cloud.Cloud.state.let { it.unread + it.pendingShares(me).size + it.pendingSettlements(me).size }
+  } ?: 0
+  val waiting = inbox + alerts + if (com.paisapulse.app.work.Updates.available != null && !com.paisapulse.app.BuildConfig.STORE_BUILD) 1 else 0
   Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
     // Slide a finger across the bar to switch tabs; the lens follows it (iOS 26 tab bar).
     val haptics = LocalHapticFeedback.current
@@ -266,7 +277,13 @@ fun PRow(
               haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); Ui.select(t)
             },
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Icon(Sym.of(v.first), v.second, tint = if (lit) C.accent else C.label, modifier = Modifier.size(24.dp))
+            Box {
+              Icon(Sym.of(v.first), v.second, tint = if (lit) C.accent else C.label, modifier = Modifier.size(24.dp))
+              if (t == Tab.Browse && waiting > 0) Text(if (waiting > 9) "9+" else "$waiting", color = Color.White,
+                style = T.caption2.copy(fontWeight = FontWeight.Bold),
+                modifier = Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-4).dp).clip(CircleShape).background(C.expense)
+                  .padding(horizontal = 5.dp).semantics { contentDescription = "$waiting waiting" })
+            }
             Text(v.second, style = T.caption2.copy(fontWeight = FontWeight.Medium), color = if (lit) C.accent else C.label)
           }
         }
@@ -304,9 +321,12 @@ fun PRow(
     dragHandle = { Box(Modifier.padding(top = 8.dp).size(36.dp, 5.dp).clip(CircleShape).background(C.tertiary)) }, content = content)
 }
 
-@Composable fun SheetHeader(title: String, canSave: Boolean = true, saveLabel: String = "Save", onCancel: () -> Unit, onSave: (() -> Unit)?) {
+/** [extra]: more buttons after Cancel (Quick Add's Say It and screenshots, like the iPhone's toolbar). */
+@Composable fun SheetHeader(title: String, canSave: Boolean = true, saveLabel: String = "Save", onCancel: () -> Unit, onSave: (() -> Unit)?,
+  extra: (@Composable RowScope.() -> Unit)? = null) {
   Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
     GlassIcon("xmark", "Cancel", tint = C.label, onClick = onCancel)
+    if (extra != null) { Spacer(Modifier.width(8.dp)); Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = extra) }
     Text(title, style = T.headline, color = C.label, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     if (onSave != null) {
       Box(Modifier.size(44.dp).clip(CircleShape).background(if (canSave) C.accent else C.fill).clickable(enabled = canSave, onClick = onSave),
@@ -328,12 +348,19 @@ fun PRow(
     decorationBox = { inner -> Box { if (value.isEmpty()) Text(placeholder, style = T.body, color = C.tertiary); inner() } })
 }
 
-@Composable fun EmptyHint(title: String, sym: String, message: String) {
+/** What will be here and why; with [actionTitle], a button to make the first one (like iOS EmptyHint). */
+@Composable fun EmptyHint(title: String, sym: String, message: String, actionTitle: String? = null, action: (() -> Unit)? = null) {
   Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
     Icon(Sym.of(sym), null, tint = C.secondary, modifier = Modifier.size(44.dp))
     Spacer(Modifier.height(10.dp))
     Text(title, style = T.title3, color = C.label)
     Text(message, style = T.subhead, color = C.secondary, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+    if (actionTitle != null && action != null) {
+      Spacer(Modifier.height(16.dp))
+      Button(action, colors = ButtonDefaults.buttonColors(containerColor = C.accent), modifier = Modifier.heightIn(min = 48.dp)) {
+        Text(actionTitle, style = T.headline, color = Color.White)
+      }
+    }
   }
 }
 

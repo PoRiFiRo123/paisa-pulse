@@ -137,7 +137,7 @@ enum CardStatement {
 enum HomeSections {
   static let all: [(key: String, label: String, icon: String)] = [
     ("hero", "This month", "indianrupeesign.circle.fill"), ("trips", "Planning", "airplane"), ("templates", "Quick add", "bolt.fill"),
-    ("forecast", "Month-end forecast", "chart.line.uptrend.xyaxis"), ("cards", "Card bills", "creditcard.fill"),
+    ("forecast", "Balance at month end", "chart.line.uptrend.xyaxis"), ("cards", "Card bills", "creditcard.fill"),
     ("categories", "Where it went", "chart.pie.fill"), ("budgets", "Budgets", "gauge.with.dots.needle.67percent"),
     ("goals", "Goals", "target"), ("upcoming", "Next 7 days", "calendar"), ("recap", "Monthly recap", "sparkles"),
     ("people", "Splits, lent & borrowed", "person.2.fill"), ("recent", "Recent", "clock.fill"),

@@ -22,8 +22,9 @@ struct SettingsView: View {
   @State private var csvURL: URL?
 
   var body: some View {
+    // Preferences only: every feature lives in Browse. Links are value routes (NavRoutes.swift), because this screen
+    // is itself pushed by value from Browse.
     Form {
-      Section { NavigationLink { AccountView() } label: { AccountRowLabel() } }
       if let a = updates.available {
         if pi.connected {
           Section {
@@ -52,14 +53,14 @@ struct SettingsView: View {
         Picker(selection: $theme) {
           Text("System").tag("system"); Text("Light").tag("light"); Text("Dark").tag("dark")
         } label: { row("Theme", "circle.lefthalf.filled", "#5856D6") }
-        NavigationLink { AppearanceColorsView() } label: {
+        NavigationLink(value: NavRoute.accentColor) {
           HStack {
             row("Accent colour", "paintpalette.fill", "#FF2D55")
             Spacer()
             Circle().fill(Color.accentColor).frame(width: 18, height: 18)
           }
         }
-        NavigationLink { AppIconPickerView() } label: {
+        NavigationLink(value: NavRoute.appIcon) {
           HStack {
             row("App icon", "app.badge.fill", "#007AFF")
             Spacer()
@@ -67,47 +68,17 @@ struct SettingsView: View {
               .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
           }
         }
+        NavigationLink(value: NavRoute.homeLayout) { row("Home Screen", "square.grid.2x2.fill", "#5E5CE6") }
       }
 
       Section("Money") {
-        NavigationLink { CategoriesView() } label: { row("Categories", "square.grid.2x2.fill", "#FF9500") }
-        NavigationLink(value: NavRoute.budgets) { row("Budgets", "gauge.with.dots.needle.33percent", "#5E5CE6") }
-        NavigationLink(value: NavRoute.bills) { row("Bills", "calendar.badge.clock", "#FF3B30") }
-        NavigationLink { RecurringView() } label: { row("Recurring", "repeat", "#30B0C7") }
-        NavigationLink { SubscriptionsView() } label: { row("Subscriptions", "creditcard.and.123", "#32ADE6") }
-        NavigationLink { TemplatesView() } label: { row("Templates", "bolt.fill", "#FFB800") }
-        NavigationLink { GoalsView() } label: { row("Goals", "target", "#1E9E5A") }
-        NavigationLink(value: NavRoute.splits) { row("Splits", "person.2.fill", "#007AFF") }
-        NavigationLink(value: NavRoute.loans) { row("Lent & Borrowed", "banknote.fill", "#E5484D") }
+        NavigationLink(value: NavRoute.categories) { row("Categories", "square.grid.2x2.fill", "#FF9500") }
+        NavigationLink(value: NavRoute.mainCurrency) { row("Main Currency", "banknote.fill", "#34C759", value: Money.base) }
         Picker(selection: $monthStartDay) { ForEach(1...28, id: \.self) { Text(ordinal($0)).tag($0) } } label: {
           row("Month starts on", "calendar", "#FF3B30")
         }
         Picker(selection: $weekStartDay) { Text("Sunday").tag(1); Text("Monday").tag(2) } label: {
           row("Week starts on", "calendar.day.timeline.left", "#FF9500")
-        }
-      }
-
-      Section {
-        NavigationLink { HomeLayoutView() } label: { row("Home Screen", "square.grid.2x2.fill", "#5E5CE6") }
-      }
-
-      Section {
-        NavigationLink { AutoCaptureView() } label: { row("Auto-capture", "message.badge.filled.fill", "#34C759") }
-      } footer: {
-        Text("Turn bank SMS into transactions with a Shortcuts automation.")
-      }
-
-      Section("See") {
-        NavigationLink(value: NavRoute.planning) { row("Planning", "airplane", "#2563EB") }
-        NavigationLink(value: NavRoute.ask(nil)) { row("Ask", "sparkles", "#5E5CE6") }
-        NavigationLink(value: NavRoute.insights("month")) { row("Insights", "chart.bar.xaxis", "#AF52DE") }
-        NavigationLink(value: NavRoute.calendar) { row("Calendar", "calendar", "#FF2D55") }
-        NavigationLink { NetWorthView() } label: { row("Net Worth", "chart.line.uptrend.xyaxis", "#34C759") }
-        NavigationLink(value: NavRoute.recap(-1)) { row("Monthly Recap", "sparkles", "#5E5CE6") }
-        NavigationLink { TagsView() } label: { row("Tags", "number", "#FF9500") }
-        NavigationLink { ConverterView() } label: { row("Currency Converter", "dollarsign.arrow.circlepath", "#30B0C7") }
-        NavigationLink { MainCurrencyView() } label: {
-          row("Main Currency", "banknote.fill", "#34C759", value: Money.base)
         }
       }
 
@@ -134,10 +105,7 @@ struct SettingsView: View {
       }
 
       Section {
-        NavigationLink { ImportView() } label: { row("Import Statement", "doc.text.viewfinder", "#007AFF") }
-        Button { router.captureMode = "screenshot"; router.capture = true } label: { row("Add from Screenshots", "photo.on.rectangle", "#AF52DE") }
-        NavigationLink { BackupView() } label: { row("Backup & Restore", "externaldrive.fill", "#5E5CE6") }
-        NavigationLink { CleanupView() } label: { row("Clean Up Data", "trash.fill", "#8E8E93") }
+        NavigationLink(value: NavRoute.backup) { row("Backup & Restore", "externaldrive.fill", "#5E5CE6") }
         Button {
           if let text = try? BackupCodec.csv(context) {
             let url = URL.temporaryDirectory.appending(path: "paisa-pulse-transactions.csv")
@@ -148,7 +116,10 @@ struct SettingsView: View {
         if let csvURL {
           ShareLink(item: csvURL) { Label("Share CSV", systemImage: "square.and.arrow.up") }
         }
-      } header: { Text("Data") }
+        NavigationLink(value: NavRoute.cleanup) { row("Clean Up Data", "trash.fill", "#8E8E93") }
+      } header: { Text("Data") } footer: {
+        Text("Budgets, splits, imports and the rest are in Browse.")
+      }
 
       if pi.connected && !Distribution.isAppStore {
         Section {

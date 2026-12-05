@@ -64,8 +64,8 @@ struct AccountView: View {
         .frame(maxWidth: .infinity).padding(.vertical, 8)
       }
       Section {
-        NavigationLink { PeopleView() } label: { Label("People", systemImage: "person.2.fill").badge(s.people.filter(\.connected).count) }
-        NavigationLink { InboxView() } label: { Label("Inbox", systemImage: "bell.fill").badge(cloud.badge) }
+        NavigationLink(value: NavRoute.people) { Label("People", systemImage: "person.2.fill").badge(s.people.filter(\.connected).count) }
+        NavigationLink(value: NavRoute.inbox) { Label("Inbox", systemImage: "bell.fill").badge(cloud.badge) }
       }
       Section {
         TextField("Your name", text: $name)

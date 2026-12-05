@@ -37,6 +37,12 @@ object Prefs {
   var customAccent by mutableStateOf("#5E5CE6"); private set
   /** Turn bank SMS / payment notifications into drafts to review. */
   var autoCapture by mutableStateOf(false); private set
+  /** Home's Get started card was hidden. */
+  var getStartedHidden by mutableStateOf(false); private set
+  /** A Paisa Pulse Quick Settings tile was added (Get started). */
+  var tileAdded by mutableStateOf(false); private set
+  /** One-time tips already shown and closed, comma-separated ids (ui/Tips.kt). */
+  var tipsDone by mutableStateOf(""); private set
 
   fun init(ctx: Context) {
     sp = ctx.getSharedPreferences("paisa", Context.MODE_PRIVATE)
@@ -53,6 +59,8 @@ object Prefs {
     baseCurrency = sp.getString("baseCurrency", "INR")!!; com.paisapulse.app.logic.Money.base = baseCurrency
     converterCurrencies = sp.getString("converterCurrencies", "USD,EUR,GBP,AED")!!; customAccent = sp.getString("customAccent", "#5E5CE6")!!
     autoCapture = sp.getBoolean("autoCapture", false)
+    getStartedHidden = sp.getBoolean("getStartedHidden", false); tileAdded = sp.getBoolean("tileAdded", false)
+    tipsDone = sp.getString("tipsDone", "")!!
   }
 
   fun set(key: String, v: Any) {
@@ -73,6 +81,8 @@ object Prefs {
       "baseCurrency" -> { baseCurrency = v as String; com.paisapulse.app.logic.Money.base = v }
       "converterCurrencies" -> converterCurrencies = v as String; "customAccent" -> customAccent = v as String
       "autoCapture" -> autoCapture = v as Boolean
+      "getStartedHidden" -> getStartedHidden = v as Boolean; "tileAdded" -> tileAdded = v as Boolean
+      "tipsDone" -> tipsDone = v as String
     }
   }
 

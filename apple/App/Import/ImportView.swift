@@ -60,7 +60,7 @@ import WebKit
   }
 }
 
-/// Settings › Import Statement: pick a bank or card statement (PDF, CSV, XLSX), check the columns, review, import as one batch.
+/// Browse › Import Statement: pick a bank or card statement (PDF, CSV, XLSX), check the columns, review, import as one batch.
 struct ImportView: View {
   var accountId: String?
   @Query(sort: \Account.sortOrder) private var accounts: [Account]

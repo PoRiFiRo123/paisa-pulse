@@ -22,7 +22,8 @@ struct LoansView: View {
         .frame(height: 52)
       } footer: { Text("Still to come back to you, and still to pay back. Separate from split balances.") }
       if loans.isEmpty {
-        EmptyHint(title: "Nothing lent or borrowed", icon: "banknote", message: "Lent a friend ₹5,000 or borrowed for a deposit? Keep track of it here with a due date.")
+        EmptyHint(title: "Nothing lent or borrowed", icon: "banknote", message: "Lent a friend ₹5,000 or borrowed for a deposit? Keep track of it here with a due date.",
+                  actionTitle: "Add One") { adding = true }
       }
       if !open.isEmpty {
         Section("Open") { ForEach(open) { l in NavigationLink(value: NavRoute.loan(l.id)) { LoanRow(loan: l, payments: payments, hidden: hidden) } } }

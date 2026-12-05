@@ -1,5 +1,6 @@
 import SwiftData
 import SwiftUI
+import TipKit
 
 struct HomeView: View {
   @Environment(Router.self) private var router
@@ -26,6 +27,8 @@ struct HomeView: View {
   @AppStorage(PrefKey.homeOrder, store: AppGroup.defaults) private var homeOrder = ""
   @AppStorage(PrefKey.homeHidden, store: AppGroup.defaults) private var homeHidden = ""
   @AppStorage(PrefKey.lastAccountId, store: AppGroup.defaults) private var lastAccountId = ""
+  @AppStorage(PrefKey.getStartedHidden, store: AppGroup.defaults) private var startHidden = false
+  @AppStorage(PrefKey.hasWidget, store: AppGroup.defaults) private var hasWidget = false
   @State private var editingLayout = false
 
 
@@ -38,6 +41,7 @@ struct HomeView: View {
     let lookups = Lookups(accounts: accounts, categories: categories)
     let month = Periods.month(containing: .now, startDay: monthStartDay)
     let off = HomeSections.hidden(homeHidden)
+    let start = startDone
     List {
       if pendingAlerts > 0 {
         Section {
@@ -47,8 +51,8 @@ struct HomeView: View {
           }
         }
       }
-      ForEach(HomeSections.order(homeOrder).filter { !off.contains($0) }, id: \.self) { key in
-        section(key, lookups: lookups, month: month)
+      ForEach(homeKeys(off: off, start: start), id: \.self) { key in
+        section(key, lookups: lookups, month: month, start: start)
       }
       Section {
         Button { editingLayout = true } label: { Label("Edit Home Screen", systemImage: "square.grid.2x2") }
@@ -66,12 +70,16 @@ struct HomeView: View {
       ToolbarItem(placement: .topBarTrailing) {
         Menu {
           Button { sayIt() } label: { Label("Say It", systemImage: "mic") }
-          Button { router.handle(url: URL(string: "paisapulse://open/ask")!) } label: { Label("Ask About Your Money", systemImage: "sparkles") }
+          Button {
+            VoiceTip().invalidate(reason: .actionPerformed)
+            router.handle(url: URL(string: "paisapulse://open/ask")!)
+          } label: { Label("Ask About Your Money", systemImage: "sparkles") }
         } label: {
           Image(systemName: "mic.fill")
         } primaryAction: { sayIt() }
         .accessibilityLabel("Say It")
         .accessibilityHint("Hold for Ask")
+        .popoverTip(VoiceTip())
       }
       // One tap hides every amount in the app (and in the app switcher).
       ToolbarItem(placement: .topBarTrailing) {
@@ -84,18 +92,43 @@ struct HomeView: View {
     }
     .sheet(isPresented: $editingLayout) { NavigationStack { HomeLayoutView() } }
     .onAppear { pendingAlerts = PendingAlerts.all().count }
-    .onChange(of: scenePhase) { _, p in if p == .active { pendingAlerts = PendingAlerts.all().count } }
+    .task { await WidgetPresence.refresh() }
+    .onChange(of: scenePhase) { _, p in
+      if p == .active {
+        pendingAlerts = PendingAlerts.all().count
+        Task { await WidgetPresence.refresh() }
+      }
+    }
     .onChange(of: router.capture) { _, open in if !open { pendingAlerts = PendingAlerts.all().count } }
   }
 
   private func sayIt() {
     Haptic.soft()
+    VoiceTip().invalidate(reason: .actionPerformed)
     router.captureMode = "voice"
     router.capture = true
   }
 
-  @ViewBuilder private func section(_ key: String, lookups: Lookups, month: DateInterval) -> some View {
+  /// Get started's steps already done, from the data (FeatureIndex.startSteps).
+  private var startDone: Set<String> {
+    FeatureIndex.startDone(.init(voice: txns.contains { $0.source == "voice" },
+                                 autoCapture: pendingAlerts > 0 || txns.contains { $0.source == "sms" },
+                                 budget: !budgets.isEmpty, split: !splitEntries.isEmpty, widget: hasWidget))
+  }
+
+  /// The saved section order, with Get started just under the spending card until it's done or hidden.
+  private func homeKeys(off: Set<String>, start: Set<String>) -> [String] {
+    var keys = HomeSections.order(homeOrder).filter { !off.contains($0) }
+    if !startHidden && start.count < FeatureIndex.startSteps.count {
+      keys.insert("start", at: keys.firstIndex(of: "hero").map { $0 + 1 } ?? 0)
+    }
+    return keys
+  }
+
+  @ViewBuilder private func section(_ key: String, lookups: Lookups, month: DateInterval, start: Set<String>) -> some View {
     switch key {
+    case "start":
+      GetStartedSection(done: start)
     case "trips":
       HomeTripsSection(trips: trips, items: tripItems, wallets: tripWallets, txns: txns, hidden: hidden)
     case "hero":
@@ -130,13 +163,13 @@ struct HomeView: View {
           }
           .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
         } header: {
-          HStack { Text("Quick add"); Spacer(); NavigationLink("Edit") { TemplatesView() }.font(.subheadline).textCase(nil) }
+          HStack { Text("Quick add"); Spacer(); NavigationLink("Edit", value: NavRoute.templates).font(.subheadline).textCase(nil) }
         } footer: { Text("Tap to add it now. Save more from any transaction › Save as Template.") }
       }
     case "forecast":
       let f = Forecast.monthEnd(accounts: accounts, txns: txns, valuations: valuations, rules: rules, month: month)
       if f.daysLeft > 0 {
-        Section("Month-end forecast") { ForecastCard(forecast: f, hidden: hidden) }
+        Section("Balance at month end") { ForecastCard(forecast: f, hidden: hidden) }
       }
     case "cards":
       let due = accounts.filter { $0.type == .card && $0.archivedAt == nil && $0.dueDay != nil }.compactMap { a -> (Account, Date, Int)? in
@@ -197,7 +230,7 @@ struct HomeView: View {
         Section {
           ForEach(progress) { p in BudgetRow(progress: p, lookups: lookups, pace: paces[p.budget.id]) }
         } header: {
-          HStack { Text("Budgets"); Spacer(); NavigationLink("Edit") { BudgetsView() }.font(.subheadline).textCase(nil) }
+          HStack { Text("Budgets"); Spacer(); NavigationLink("Edit", value: NavRoute.budgets).font(.subheadline).textCase(nil) }
         }
       }
     case "goals":
@@ -206,7 +239,7 @@ struct HomeView: View {
         Section {
           ForEach(activeGoals.prefix(3)) { g in GoalRow(goal: g) }
         } header: {
-          HStack { Text("Goals"); Spacer(); NavigationLink("All") { GoalsView() }.font(.subheadline).textCase(nil) }
+          HStack { Text("Goals"); Spacer(); NavigationLink("All", value: NavRoute.goals).font(.subheadline).textCase(nil) }
         }
       }
     case "upcoming":
@@ -327,45 +360,53 @@ struct HeroCard: View {
   var body: some View {
     let base = budget ?? summary.income
     let ratio = base > 0 ? min(Double(summary.spent) / Double(base), 1.5) : 0
-    HStack(alignment: .center, spacing: 18) {
-      VStack(alignment: .leading, spacing: 10) {
-        Text("Spent this month").font(.subheadline).foregroundStyle(.secondary)
-        Text(Money.format(summary.spent, hidden: hidden))
-          .font(.system(size: 40, weight: .bold, design: .rounded)).monospacedDigit()
-          .minimumScaleFactor(0.5).lineLimit(1)
-          .rolling(summary.spent)
-        HStack(spacing: 16) {
-          stat("Income", summary.income, .income)
-          stat(summary.saved >= 0 ? "Saved" : "Overspent", abs(summary.saved), summary.saved >= 0 ? .primary : .expense)
+    VStack(alignment: .leading, spacing: 14) {
+      HStack(alignment: .center, spacing: 18) {
+        VStack(alignment: .leading, spacing: 10) {
+          Text("Spent this month").font(.subheadline).foregroundStyle(.secondary)
+          Text(Money.format(summary.spent, hidden: hidden))
+            .font(.system(size: 40, weight: .bold, design: .rounded)).monospacedDigit()
+            .minimumScaleFactor(0.5).lineLimit(1)
+            .rolling(summary.spent)
+          HStack(spacing: 16) {
+            stat("Income", summary.income, .income)
+            // Saved / overspent only mean something once money came in; before that, what's left of the budget.
+            if summary.income > 0 {
+              stat(summary.saved >= 0 ? "Saved" : "Overspent", abs(summary.saved), summary.saved >= 0 ? .primary : .expense)
+            } else if let budget {
+              stat(budget >= summary.spent ? "Left" : "Over", abs(budget - summary.spent), budget >= summary.spent ? .primary : .expense)
+            }
+          }
         }
-        if !hidden, let pace, let line = Pace.total(pace, lastPeriod: lastMonth) {
-          Label(line, systemImage: "chart.line.uptrend.xyaxis")
-            .font(.caption).foregroundStyle(pace.status == .headingOver || pace.status == .over ? Color.expense : .secondary)
-            .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+        Spacer(minLength: 0)
+        if base > 0 {
+          ZStack {
+            Circle().stroke(Color(.tertiarySystemFill), lineWidth: 10)
+            // Where the month lands at this rate, faint ahead of what's spent.
+            if let pace, pace.status != .tooEarly {
+              Circle().trim(from: 0, to: min(Double(pace.projected) / Double(base), 1))
+                .stroke((Double(pace.projected) > Double(base) ? Color.expense : Color.accentColor).opacity(0.28),
+                        style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            }
+            Circle().trim(from: 0, to: min(ratio, 1))
+              .stroke(ratio > 1 ? Color.expense : Color.accentColor, style: StrokeStyle(lineWidth: 10, lineCap: .round))
+              .rotationEffect(.degrees(-90))
+            VStack(spacing: 0) {
+              Text("\(Int((ratio * 100).rounded()))%").font(.headline).fontDesign(.rounded)
+              Text(budget != nil ? "of budget" : "of income").font(.caption2).foregroundStyle(.secondary)
+            }
+          }
+          .frame(width: 88, height: 88)
+          .animation(.quick, value: ratio)
+          .accessibilityElement(children: .combine)
         }
       }
-      Spacer(minLength: 0)
-      if base > 0 {
-        ZStack {
-          Circle().stroke(Color(.tertiarySystemFill), lineWidth: 10)
-          // Where the month lands at this rate, faint ahead of what's spent.
-          if let pace, pace.status != .tooEarly {
-            Circle().trim(from: 0, to: min(Double(pace.projected) / Double(base), 1))
-              .stroke((Double(pace.projected) > Double(base) ? Color.expense : Color.accentColor).opacity(0.28),
-                      style: StrokeStyle(lineWidth: 10, lineCap: .round))
-              .rotationEffect(.degrees(-90))
-          }
-          Circle().trim(from: 0, to: min(ratio, 1))
-            .stroke(ratio > 1 ? Color.expense : Color.accentColor, style: StrokeStyle(lineWidth: 10, lineCap: .round))
-            .rotationEffect(.degrees(-90))
-          VStack(spacing: 0) {
-            Text("\(Int((ratio * 100).rounded()))%").font(.headline).fontDesign(.rounded)
-            Text(budget != nil ? "of budget" : "of income").font(.caption2).foregroundStyle(.secondary)
-          }
-        }
-        .frame(width: 88, height: 88)
-        .animation(.quick, value: ratio)
-        .accessibilityElement(children: .combine)
+      // Across the whole card, so it never gets cut off beside the ring.
+      if !hidden, let pace, let line = Pace.total(pace, lastPeriod: lastMonth) {
+        Label(line, systemImage: "chart.line.uptrend.xyaxis")
+          .font(.caption).foregroundStyle(pace.status == .headingOver || pace.status == .over ? Color.expense : .secondary)
+          .fixedSize(horizontal: false, vertical: true)
       }
     }
     .padding(20)

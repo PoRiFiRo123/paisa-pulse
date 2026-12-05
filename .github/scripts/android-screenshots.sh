@@ -18,13 +18,17 @@ shot() { # name, extras...
 }
 for mode in light dark; do
   if [ $mode = dark ]; then adb shell cmd uimode night yes; else adb shell cmd uimode night no; fi
-  for tab in home activity accounts settings; do shot "$tab-$mode" --es PaisaTab $tab; done
+  for tab in home activity accounts browse settings; do shot "$tab-$mode" --es PaisaTab $tab; done
   shot "add-$mode" --ez PaisaAdd true
 done
+# One-time tips (hidden in the shots above): Home's mic, Browse's first visit.
+adb shell cmd uimode night no
+shot "tips-home" --es PaisaTab home --ez PaisaTips true
+shot "tips-browse" --es PaisaTab browse --ez PaisaTips true
 # Biggest text size, to catch clipped or overlapping text.
 adb shell cmd uimode night no
 adb shell settings put system font_scale 2.0
-for tab in home activity accounts settings; do shot "$tab-fontx2" --es PaisaTab $tab; done
+for tab in home activity accounts browse settings; do shot "$tab-fontx2" --es PaisaTab $tab; done
 shot "add-fontx2" --ez PaisaAdd true
 adb shell settings put system font_scale 1.0
 ls -la shots

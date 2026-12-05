@@ -16,6 +16,9 @@ class AddExpenseTile : LinkTile("Add Expense", "paisapulse://add?type=expense")
 class SayItTile : LinkTile("Say It", "paisapulse://capture?mode=voice")
 
 abstract class LinkTile(private val title: String, private val link: String) : TileService() {
+  /** Get started's last step ticks itself off. */
+  override fun onTileAdded() { super.onTileAdded(); com.paisapulse.app.data.Prefs.set("tileAdded", true) }
+
   override fun onStartListening() {
     qsTile?.apply { state = Tile.STATE_INACTIVE; label = title; updateTile() }
   }

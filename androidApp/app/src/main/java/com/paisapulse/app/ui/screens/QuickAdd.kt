@@ -150,7 +150,12 @@ import kotlinx.coroutines.launch
 
   PSheet({ Ui.sheet = null }) {
     Column(Modifier.fillMaxHeight(0.94f)) {
-      SheetHeader(if (editing == null) "New ${type.label}" else "Edit ${type.label}", canSave = (amount ?: 0) > 0, onCancel = { Ui.sheet = null }, onSave = ::save)
+      SheetHeader(if (editing == null) "New ${type.label}" else "Edit ${type.label}", canSave = (amount ?: 0) > 0, onCancel = { Ui.sheet = null }, onSave = ::save,
+        extra = if (editing != null) null else ({
+          // Say it or read screenshots instead of typing (same as the iPhone's Quick Add toolbar).
+          GlassIcon("mic", "Say It") { Ui.sheet = null; Ui.push(Route.Capture("voice")) }
+          TipBubble(Tips.screenshot) { GlassIcon("photo.on.rectangle", "Add from Screenshots") { Ui.sheet = null; Ui.push(Route.Capture("screenshot")) } }
+        }))
       Segmented(TxnType.entries.map { it.label }, TxnType.entries.indexOf(type), Modifier.padding(horizontal = 16.dp)) { type = TxnType.entries[it]
         if (categoryId != null && db.categories.firstOrNull { c -> c.id == categoryId }?.kind != (if (type == TxnType.Income) "income" else "expense")) categoryId = null }
       // Amount
@@ -230,6 +235,12 @@ import kotlinx.coroutines.launch
         group {
           PickerRow(if (type == TxnType.Transfer) "From" else "Account", accounts.map { it.id to it.displayName }, accountId ?: "") { accountId = it }
           if (type == TxnType.Transfer) { Divider(); PickerRow("To", listOf("" to "Choose") + accounts.filter { it.id != accountId }.map { it.id to it.displayName }, toAccountId ?: "") { toAccountId = it.ifEmpty { null } } }
+          // Right under the account, above the keypad's edge: yesterday's spend gets yesterday's date.
+          Divider()
+          PRow("Date", onClick = { pickDate = true }) {
+            Text(shortDate.format(at.toDate()) + " " + at.toDate().year + ", " + at.time(), style = T.body, color = C.label,
+              modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(C.fill).padding(horizontal = 10.dp, vertical = 5.dp))
+          }
           val accountCards = db.cards.filter { it.accountId == accountId && it.archivedAt == null }
           if (type != TxnType.Income && accountCards.isNotEmpty()) { Divider(); PickerRow("Paid with", listOf("" to "Account") + accountCards.map { it.id to it.title }, cardId ?: "") { cardId = it.ifEmpty { null } } }
           Divider()
@@ -244,11 +255,6 @@ import kotlinx.coroutines.launch
                 Text(m.label, style = T.subhead, color = if (on) Color.White else C.label, maxLines = 1)
               }
             }
-          }
-          Divider()
-          PRow("Date", onClick = { pickDate = true }) {
-            Text(shortDate.format(at.toDate()) + " " + at.toDate().year + ", " + at.time(), style = T.body, color = C.label,
-              modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(C.fill).padding(horizontal = 10.dp, vertical = 5.dp))
           }
           Divider()
           Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {

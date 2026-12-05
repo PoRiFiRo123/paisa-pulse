@@ -1,6 +1,7 @@
 import PhotosUI
 import SwiftData
 import SwiftUI
+import TipKit
 import Vision
 
 /// Read payment screenshots (GPay, PhonePe, Paytm, CRED, bank apps) with on-device text recognition,
@@ -55,7 +56,7 @@ struct CaptureView: View {
         .onChange(of: speech.text) { _, t in if speech.listening { spoken = t } }
       } else if mode == "alerts" {
         Section {} footer: {
-          Text(drafts.isEmpty ? "No bank messages waiting. Set up the automation in Settings › Auto-capture." : "From your bank messages. Tick the ones to add.")
+          Text(drafts.isEmpty ? "No bank messages waiting. Set up the automation in Browse › Auto-capture." : "From your bank messages. Tick the ones to add.")
         }
       } else {
       Section {
@@ -85,6 +86,9 @@ struct CaptureView: View {
     }
     .navigationTitle(mode == "alerts" ? "Bank Messages" : mode == "voice" ? "Say It" : "From Screenshots")
     .task {
+      // Using the feature retires its tip.
+      if mode == "voice" { VoiceTip().invalidate(reason: .actionPerformed) }
+      if mode == "screenshot" { ScreenshotTip().invalidate(reason: .actionPerformed) }
       if mode == "alerts" { loadAlerts() }
       if mode == "voice" {
         speech.onFinish = { said in spoken = said; readVoice() }

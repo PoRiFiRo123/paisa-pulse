@@ -205,13 +205,17 @@ jobs:
           }
           for mode in light dark; do
             xcrun simctl ui "$UDID" appearance $mode
-            for tab in home activity accounts settings; do shot "$tab-$mode" -PaisaTab $tab; done
+            for tab in home activity accounts browse settings; do shot "$tab-$mode" -PaisaTab $tab; done
             shot "add-$mode" -PaisaAdd YES
           done
+          # One-time tips (hidden in the shots above): Home's mic, Browse's first visit.
+          xcrun simctl ui "$UDID" appearance light
+          shot "tips-home" -PaisaTab home -PaisaTips YES
+          shot "tips-browse" -PaisaTab browse -PaisaTips YES
           # Biggest accessibility text size, to catch clipped or overlapping text.
           xcrun simctl ui "$UDID" appearance light
           xcrun simctl ui "$UDID" content_size accessibility-extra-extra-extra-large
-          for tab in home activity accounts settings; do shot "$tab-ax5" -PaisaTab $tab; done
+          for tab in home activity accounts browse settings; do shot "$tab-ax5" -PaisaTab $tab; done
           shot "add-ax5" -PaisaAdd YES
           xcrun simctl ui "$UDID" content_size large
           ls -la shots

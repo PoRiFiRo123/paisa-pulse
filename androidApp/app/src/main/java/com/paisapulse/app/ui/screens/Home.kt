@@ -40,8 +40,21 @@ import java.util.Locale
   val pendingAlerts by com.paisapulse.app.work.AlertQueue.count.collectAsState()
   val homeCtx = androidx.compose.ui.platform.LocalContext.current
   LaunchedEffect(Unit) { com.paisapulse.app.work.AlertQueue.refresh(homeCtx) }
+  // Get started: steps that tick themselves off; a widget or tile counts once seen (checked whenever Home comes back).
+  var widgetOn by remember { mutableStateOf(false) }
+  androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+    widgetOn = Widgets.onPhone(homeCtx)
+    onPauseOrDispose { }
+  }
+  val start = remember(db, pendingAlerts, Prefs.autoCapture, widgetOn, Prefs.tileAdded) { startDone(db, pendingAlerts, widgetOn || Prefs.tileAdded) }
+  val showStart = !Prefs.getStartedHidden && start.size < FeatureIndex.startSteps.size
   PScreen(title, leading = { GlassIcon("calendar", "Calendar") { Ui.push(Route.Calendar) } }, actions = {
-    GlassIcon("mic.fill", "Say It") { Haptics.soft(view); Ui.push(Route.Capture("voice")) }
+    // Tap to say entries; hold for Ask (same as iPhone).
+    TipBubble(Tips.voice, visible = Ui.sheet == null) {
+      GlassIcon("mic.fill", "Say It", onLongClick = { Haptics.soft(view); Tips.done(Tips.voice.id); Ui.push(Route.Ask()) }) {
+        Haptics.soft(view); Ui.push(Route.Capture("voice"))
+      }
+    }
     GlassIcon(if (Prefs.hideAmounts) "eye.slash" else "eye", if (Prefs.hideAmounts) "Show Amounts" else "Hide Amounts") {
       Haptics.soft(view); Prefs.set("hideAmounts", !Prefs.hideAmounts)
     }
@@ -50,8 +63,11 @@ import java.util.Locale
       PRow("$pendingAlerts bank message${if (pendingAlerts == 1) "" else "s"} to review", titleColor = C.accent,
         leading = { Badge("message.badge.filled.fill", "#34C759") }, chevron = true, onClick = { Ui.push(Route.Capture("alerts")) })
     }
-    HomeSections.order(Prefs.homeOrder).filter { it !in off }.forEach { key ->
+    val keys = HomeSections.order(Prefs.homeOrder).filter { it !in off }.toMutableList()
+    if (showStart) keys.add(keys.indexOf("hero").let { if (it < 0) 0 else it + 1 }, "start")
+    keys.forEach { key ->
       when (key) {
+        "start" -> getStartedGroup(start)
         "trips" -> homeTripsSection(db)
         "hero" -> group {
           val overall = db.budgets.firstOrNull { it.categoryId == null && it.period != "weekly" }?.amount
@@ -75,7 +91,7 @@ import java.util.Locale
         }
         "forecast" -> {
           val f = Forecast.monthEnd(db.accounts, txns, db.valuations, db.recurringRules, month)
-          if (f.daysLeft > 0) group("Month-end forecast") { ForecastCard(f) }
+          if (f.daysLeft > 0) group("Balance at month end") { ForecastCard(f) }
         }
         "cards" -> {
           val due = db.accounts.filter { it.kind == AccountType.Card && it.archivedAt == null && it.dueDay != null }.mapNotNull { a ->
@@ -206,33 +222,39 @@ fun quickAdd(t: TxnTemplate) {
   val aheadColor = (if (pace != null && base > 0 && pace.projected > base) C.expense else C.accent).copy(alpha = 0.28f)
   val ringColor = if (ratio > 1) C.expense else C.accent
   val track = C.fill
-  Row(Modifier.fillMaxWidth().liquidBackground().padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-    Column(Modifier.weight(1f)) {
-      Text("Spent this month", style = T.subhead, color = C.secondary)
-      RollingText(Money.format(s.spent, Prefs.hideAmounts), T.amount(38, FontWeight.Bold), C.label, Modifier.padding(vertical = 6.dp))
-      Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Stat("Income", Money.format(s.income, Prefs.hideAmounts), C.income)
-        Stat(if (s.saved >= 0) "Saved" else "Overspent", Money.format(s.saved, Prefs.hideAmounts), if (s.saved >= 0) C.label else C.expense)
+  Column(Modifier.fillMaxWidth().liquidBackground().padding(20.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      Column(Modifier.weight(1f)) {
+        Text("Spent this month", style = T.subhead, color = C.secondary)
+        RollingText(Money.format(s.spent, Prefs.hideAmounts), T.amount(38, FontWeight.Bold), C.label, Modifier.padding(vertical = 6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+          Stat("Income", Money.format(s.income, Prefs.hideAmounts), C.income)
+          // Saved / overspent only mean something once money came in; before that, what's left of the budget.
+          if (s.income > 0) Stat(if (s.saved >= 0) "Saved" else "Overspent", Money.format(kotlin.math.abs(s.saved), Prefs.hideAmounts), if (s.saved >= 0) C.label else C.expense)
+          else if (budget != null) Stat(if (budget >= s.spent) "Left" else "Over", Money.format(kotlin.math.abs(budget - s.spent), Prefs.hideAmounts),
+            if (budget >= s.spent) C.label else C.expense)
+        }
       }
-      val line = pace?.let { Pace.total(it, lastMonth) }
-      if (!Prefs.hideAmounts && line != null) Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        androidx.compose.material3.Icon(Sym.of("chart.line.uptrend.xyaxis"), null, tint = C.secondary, modifier = Modifier.size(14.dp))
-        Spacer(Modifier.width(4.dp))
-        Text(line, style = T.caption,
-          color = if (pace.status == Pace.Status.HeadingOver || pace.status == Pace.Status.Over) C.expense else C.secondary)
+      if (base > 0) Box(Modifier.size(88.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+          val st = Stroke(10.dp.toPx(), cap = StrokeCap.Round)
+          drawArc(track, 0f, 360f, false, style = st)
+          if (ahead != null) drawArc(aheadColor, -90f, 360f * aheadSweep, false, style = st)
+          drawArc(ringColor, -90f, 360f * sweep, false, style = st)
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+          Text("${Math.round(ratio * 100)}%", style = T.headline, color = C.label)
+          Text(if (budget != null) "of budget" else "of income", style = T.caption2, color = C.secondary)
+        }
       }
     }
-    if (base > 0) Box(Modifier.size(88.dp), contentAlignment = Alignment.Center) {
-      Canvas(Modifier.fillMaxSize()) {
-        val st = Stroke(10.dp.toPx(), cap = StrokeCap.Round)
-        drawArc(track, 0f, 360f, false, style = st)
-        if (ahead != null) drawArc(aheadColor, -90f, 360f * aheadSweep, false, style = st)
-        drawArc(ringColor, -90f, 360f * sweep, false, style = st)
-      }
-      Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("${Math.round(ratio * 100)}%", style = T.headline, color = C.label)
-        Text(if (budget != null) "of budget" else "of income", style = T.caption2, color = C.secondary)
-      }
+    // Across the whole card, so it never gets cut off beside the ring.
+    val line = pace?.let { Pace.total(it, lastMonth) }
+    if (!Prefs.hideAmounts && line != null) Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+      androidx.compose.material3.Icon(Sym.of("chart.line.uptrend.xyaxis"), null, tint = C.secondary, modifier = Modifier.size(14.dp))
+      Spacer(Modifier.width(4.dp))
+      Text(line, style = T.caption,
+        color = if (pace.status == Pace.Status.HeadingOver || pace.status == Pace.Status.Over) C.expense else C.secondary)
     }
   }
 }

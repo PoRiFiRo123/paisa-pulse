@@ -82,7 +82,7 @@ import kotlin.math.sqrt
     }
     if (kind == PeriodKind.Month && offset == 0) {
       val f = Forecast.monthEnd(db.accounts, db.liveTxns, db.valuations, db.recurringRules, range)
-      if (f.daysLeft > 0) group("Month-end forecast") { ForecastCard(f) }
+      if (f.daysLeft > 0) group("Balance at month end") { ForecastCard(f) }
     }
     if (kind == PeriodKind.Month) group {
       PRow("Monthly Recap", leading = { Icon2("sparkles") }, chevron = true, onClick = { Ui.push(Route.Recap(offset - if (offset == 0) 1 else 0)) })

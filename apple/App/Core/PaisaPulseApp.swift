@@ -18,6 +18,8 @@ struct PaisaPulseApp: App {
   @AppStorage(PrefKey.customAccent, store: AppGroup.defaults) private var customAccent = "#5E5CE6"
   @Environment(\.scenePhase) private var phase
 
+  init() { PaisaTips.configure() }
+
   var body: some Scene {
     WindowGroup {
       RootView()
@@ -42,7 +44,8 @@ struct PaisaPulseApp: App {
 
 struct InviteCode: Identifiable { var code: String; var id: String { code } }
 
-enum AppTab: Hashable { case home, activity, accounts, settings, search }
+/// The four tabs plus the + (`search` is the role iOS gives the separate round button). `browse` is the features hub.
+enum AppTab: Hashable { case home, activity, accounts, browse, search }
 
 /// Where the add sheet should open.
 struct AddRequest: Identifiable {
@@ -120,10 +123,11 @@ struct ToastMessage: Identifiable, Equatable {
       if let r { tab = .home; popToRoot.toggle(); route = r }
     } else if url.host == "tab" {
       switch url.lastPathComponent {
-      case "activity": tab = .activity
+      case "activity", "search": tab = .activity
       case "accounts": tab = .accounts
-      case "settings": tab = .settings
-      case "search": tab = .activity
+      case "browse": tab = .browse
+      // Settings lives in Browse now.
+      case "settings": tab = .browse; popToRoot.toggle(); route = .settings
       default: tab = .home
       }
     }
