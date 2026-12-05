@@ -39,9 +39,10 @@ private struct StepRow: View {
         .font(.title3)
         .foregroundStyle(done ? Color.income : Color(.tertiaryLabel))
         .contentTransition(.symbolEffect(.replace))
+      // Plain colours, not .primary/.secondary: inside a Button those resolve to the tint.
       VStack(alignment: .leading, spacing: 1) {
-        Text(step.title).foregroundStyle(done ? .secondary : .primary)
-        if !done { Text(step.subtitle).font(.footnote).foregroundStyle(.secondary) }
+        Text(step.title).foregroundStyle(done ? Color.secondary : Color.primary)
+        if !done { Text(step.subtitle).font(.footnote).foregroundStyle(Color.secondary) }
       }
     }
     .padding(.vertical, 1)

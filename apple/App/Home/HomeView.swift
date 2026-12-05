@@ -356,19 +356,24 @@ struct HeroCard: View {
   /// Where the month lands at this rate (Pace.swift), shown with or without a budget.
   var pace: Pace.Result? = nil
   var lastMonth: Int? = nil
+  @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
     let base = budget ?? summary.income
     let ratio = base > 0 ? min(Double(summary.spent) / Double(base), 1.5) : 0
+    // The biggest text sizes stack everything, so nothing gets squeezed beside the ring.
+    let big = typeSize.isAccessibilitySize
+    let row = big ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(alignment: .center, spacing: 18))
+    let stats = big ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 16))
     VStack(alignment: .leading, spacing: 14) {
-      HStack(alignment: .center, spacing: 18) {
+      row {
         VStack(alignment: .leading, spacing: 10) {
           Text("Spent this month").font(.subheadline).foregroundStyle(.secondary)
           Text(Money.format(summary.spent, hidden: hidden))
             .font(.system(size: 40, weight: .bold, design: .rounded)).monospacedDigit()
             .minimumScaleFactor(0.5).lineLimit(1)
             .rolling(summary.spent)
-          HStack(spacing: 16) {
+          stats {
             stat("Income", summary.income, .income)
             // Saved / overspent only mean something once money came in; before that, what's left of the budget.
             if summary.income > 0 {
@@ -396,6 +401,7 @@ struct HeroCard: View {
               Text("\(Int((ratio * 100).rounded()))%").font(.headline).fontDesign(.rounded)
               Text(budget != nil ? "of budget" : "of income").font(.caption2).foregroundStyle(.secondary)
             }
+            .lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, 12)
           }
           .frame(width: 88, height: 88)
           .animation(.quick, value: ratio)

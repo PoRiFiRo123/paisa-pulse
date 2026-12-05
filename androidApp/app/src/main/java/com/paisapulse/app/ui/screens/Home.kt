@@ -242,9 +242,11 @@ fun quickAdd(t: TxnTemplate) {
           if (ahead != null) drawArc(aheadColor, -90f, 360f * aheadSweep, false, style = st)
           drawArc(ringColor, -90f, 360f * sweep, false, style = st)
         }
+        // The ring is a fixed size: past 1.3× font, its two labels shrink instead of spilling out (iOS: minimumScaleFactor).
+        val fit = minOf(1f, 1.3f / androidx.compose.ui.platform.LocalDensity.current.fontScale)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-          Text("${Math.round(ratio * 100)}%", style = T.headline, color = C.label)
-          Text(if (budget != null) "of budget" else "of income", style = T.caption2, color = C.secondary)
+          Text("${Math.round(ratio * 100)}%", style = T.headline.copy(fontSize = T.headline.fontSize * fit), color = C.label, maxLines = 1)
+          Text(if (budget != null) "of budget" else "of income", style = T.caption2.copy(fontSize = T.caption2.fontSize * fit), color = C.secondary, maxLines = 1)
         }
       }
     }

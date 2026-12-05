@@ -97,8 +97,9 @@ import java.util.Locale
     CategoryBadge(item.icon, item.color, 30.dp)
     Spacer(Modifier.width(12.dp))
     Column(Modifier.weight(1f)) {
-      Text(item.title, style = T.body, color = C.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-      Text(status?.text ?: item.subtitle, style = T.footnote, color = color, maxLines = 2, overflow = TextOverflow.Ellipsis)
+      // Wraps at big font sizes instead of cutting off.
+      Text(item.title, style = T.body, color = C.label)
+      Text(status?.text ?: item.subtitle, style = T.footnote, color = color)
     }
     Icon(Sym.of("chevron.right"), null, tint = C.tertiary, modifier = Modifier.padding(start = 8.dp).size(14.dp))
   }
@@ -186,13 +187,23 @@ fun LazyListScope.getStartedGroup(done: Set<String>) {
   }) {
     FeatureIndex.startSteps.forEachIndexed { i, s ->
       if (i > 0) Divider(54.dp)
-      val ok = s.id in done
-      PRow(s.title, subtitle = if (ok) null else s.subtitle, titleColor = if (ok) C.secondary else null,
-        leading = {
-          Icon(Sym.of(if (ok) "checkmark.circle.fill" else "circle"), if (ok) "Done" else "Not done yet",
-            tint = if (ok) C.income else C.tertiary, modifier = Modifier.size(26.dp))
-        }, chevron = true, onClick = { FeatureNav.open(s.feature) })
+      StepRow(s, s.id in done)
     }
+  }
+}
+
+/** One Get started step: done or not, what it is, and a tap to do it. Wraps at big font sizes. */
+@Composable private fun StepRow(s: FeatureIndex.StartStep, ok: Boolean) {
+  Row(Modifier.fillMaxWidth().clickable(onClickLabel = s.title) { FeatureNav.open(s.feature) }.heightIn(min = 56.dp)
+    .padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Icon(Sym.of(if (ok) "checkmark.circle.fill" else "circle"), if (ok) "Done" else "Not done yet",
+      tint = if (ok) C.income else C.tertiary, modifier = Modifier.size(26.dp))
+    Spacer(Modifier.width(12.dp))
+    Column(Modifier.weight(1f)) {
+      Text(s.title, style = T.body, color = if (ok) C.secondary else C.label)
+      if (!ok) Text(s.subtitle, style = T.footnote, color = C.secondary)
+    }
+    Icon(Sym.of("chevron.right"), null, tint = C.tertiary, modifier = Modifier.padding(start = 8.dp).size(14.dp))
   }
 }
 
