@@ -321,9 +321,9 @@ fun PRow(
     dragHandle = { Box(Modifier.padding(top = 8.dp).size(36.dp, 5.dp).clip(CircleShape).background(C.tertiary)) }, content = content)
 }
 
-/** [extra]: more buttons after Cancel (Quick Add's Say It and screenshots, like the iPhone's toolbar). */
-@Composable fun SheetHeader(title: String, canSave: Boolean = true, saveLabel: String = "Save", onCancel: () -> Unit, onSave: (() -> Unit)?,
-  extra: (@Composable RowScope.() -> Unit)? = null) {
+/** [extra]: more buttons after Cancel (Quick Add's Say It and screenshots, like the iPhone's toolbar). [onSave] stays last for trailing lambdas. */
+@Composable fun SheetHeader(title: String, canSave: Boolean = true, saveLabel: String = "Save", onCancel: () -> Unit,
+  extra: (@Composable RowScope.() -> Unit)? = null, onSave: (() -> Unit)?) {
   Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
     GlassIcon("xmark", "Cancel", tint = C.label, onClick = onCancel)
     if (extra != null) { Spacer(Modifier.width(8.dp)); Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = extra) }
