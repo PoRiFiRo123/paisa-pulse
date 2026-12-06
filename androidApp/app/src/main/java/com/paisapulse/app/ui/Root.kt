@@ -61,6 +61,7 @@ import dev.chrisbanes.haze.hazeSource
           is Sheet.GroupForm -> GroupFormSheet(sh.id)
           is Sheet.LoanForm -> LoanFormSheet(sh.id)
           is Sheet.Request -> RequestSheet(sh.note, sh.amounts)
+          is Sheet.Settle -> SettleSheet(sh)
           Sheet.HomeLayout -> HomeLayoutSheet()
           is Sheet.TripForm -> TripFormSheet(sh.kind, sh.editId)
           is Sheet.Wallet -> WalletSheet(sh.tripId)

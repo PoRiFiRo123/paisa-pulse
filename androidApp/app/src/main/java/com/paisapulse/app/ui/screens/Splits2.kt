@@ -229,7 +229,7 @@ fun shareBitmap(ctx: Context, bmp: Bitmap, title: String, name: String = "upi-qr
             modifier = Modifier.combinedClickableCompat({ if ("@" in upiDraft) Prefs.set("myUpiId", upiDraft.trim()) }, {}).padding(8.dp))
         }
       }
-      group(note?.let { "Split: $it" } ?: "Split", footer = "The message has a link to a simple pay page (details only in the link) with a QR code and a Pay button.") {
+      group(note?.let { "Split: $it" } ?: "Split", footer = "The message has your UPI ID, which works in every UPI app, and a link to a pay page with a QR code (details only in the link).") {
         people.forEachIndexed { i, f ->
           if (i > 0) Divider(64.dp)
           val amount = amounts[f.id] ?: 0
@@ -246,9 +246,7 @@ fun shareBitmap(ctx: Context, bmp: Bitmap, title: String, name: String = "upi-qr
       }
       if (people.size > 1 && Prefs.myUpiId.isNotBlank()) group {
         PRow("Message Everyone", titleColor = C.accent, leading = { Icon2("person.2.fill") }, onClick = {
-          val lines = people.joinToString("\n") { "${it.name}: ${Money.format(amounts[it.id] ?: 0)}" }
-          val each = amounts[people.first().id] ?: 0
-          sendSms(ctx, people.mapNotNull { it.phone }, "Split${note?.let { " for $it" } ?: ""}:\n$lines\nTotal ${Money.format(people.sumOf { amounts[it.id] ?: 0 })}. Pay me on UPI: ${SplitMath.payPageUrl(Prefs.myUpiId, me, each, note)}")
+          sendSms(ctx, people.mapNotNull { it.phone }, SplitMath.groupRequestMessage(people.map { it.name to (amounts[it.id] ?: 0L) }, note, Prefs.myUpiId, me))
         })
       }
     }
@@ -353,14 +351,23 @@ fun shareBitmap(ctx: Context, bmp: Bitmap, title: String, name: String = "upi-qr
         RollingText(Money.format(bal), T.amount(40, FontWeight.Bold), if (bal > 0) C.income else if (bal < 0) C.expense else C.label)
       }
       if (bal > 0) { Divider(); PRow("Ask ${f.name} to Pay", titleColor = C.accent, leading = { Icon2("paperplane.fill") }, onClick = { Ui.sheet = Sheet.Request(null, mapOf(id to bal)) }) }
-      if (bal < 0 && upi.isNotBlank()) { Divider(); PRow("Pay ${Money.format(-bal)} with…", titleColor = C.accent, leading = { Icon2("indianrupeesign.circle") }, onClick = {
-        val i = Intent(Intent.ACTION_VIEW, Uri.parse(SplitMath.upiUri(upi.trim(), f.name, -bal, "Settle up")))
-        runCatching { ctx.startActivity(Intent.createChooser(i, "Pay with…")); paying = -bal }.onFailure { Ui.show("No UPI app found") }
-      }) }
-      if (bal != 0L) { Divider(); PRow("Mark as Settled", titleColor = C.accent, leading = { Icon2("checkmark.circle") }, onClick = {
-        val e = SplitEntry(friendId = id, amount = -bal, note = "Settled up", groupId = groupId)
-        Store.update { it.copy(splitEntries = it.splitEntries + e) }
-        Ui.show("Settled") { Store.update { d -> d.copy(splitEntries = d.splitEntries.filterNot { it.id == e.id }) } }
+      if (bal < 0 && upi.isNotBlank()) {
+        Divider(); PRow("Pay ${Money.format(-bal)} with…", titleColor = C.accent, leading = { Icon2("indianrupeesign.circle") }, onClick = {
+          val i = Intent(Intent.ACTION_VIEW, Uri.parse(SplitMath.upiUri(upi.trim(), f.name, -bal, "Settle up")))
+          runCatching { ctx.startActivity(Intent.createChooser(i, "Pay with…")); paying = -bal }.onFailure { Ui.show("No UPI app found") }
+        })
+        // Many UPI apps decline payment links between people; pasting the UPI ID always works.
+        Divider(); PRow("Copy UPI ID", titleColor = C.accent, leading = { Icon2("doc.on.doc") }, onClick = {
+          (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("UPI ID", upi.trim()))
+          paying = -bal
+          Ui.show("UPI ID copied. Pay ${Money.format(-bal)} in any UPI app, then come back.")
+        })
+      }
+      if (bal != 0L) { Divider(); PRow("Settle Up…", titleColor = C.accent, leading = { Icon2("checkmark.circle") }, onClick = {
+        // Money from them most likely lands where their latest split was paid from.
+        val from = if (bal > 0) mine.filter { it.txnId != null && it.amount > 0 }.maxByOrNull { it.occurredAt }?.txnId?.let { t -> db.transactions.firstOrNull { it.id == t }?.accountId } else null
+        paying = null // settled here, so don't also ask "Did it go through?"
+        Ui.sheet = Sheet.Settle(listOf(SettleItem(id, f.name, bal)), groupId, from)
       }) }
     }
     group(footer = "For money that isn't a split expense, like cash they handed you.") {
@@ -379,7 +386,8 @@ fun shareBitmap(ctx: Context, bmp: Bitmap, title: String, name: String = "upi-qr
       mine.forEachIndexed { i, e ->
         if (i > 0) Divider()
         PRow(e.note ?: if (e.txnId == null) "Settle up" else "Split", subtitle = shortDate.format(e.occurredAt.toDate()) + " · hold to delete",
-          onLongClick = { Store.update { d -> d.copy(splitEntries = d.splitEntries.filterNot { it.id == e.id }) } }) {
+          // A settle-up's money goes with it.
+          onLongClick = { Store.update { d -> SplitMoney.remove(d, e.id) }; Services.refreshWidget() }) {
           Text(Money.format(e.amount), style = T.amount(17), color = if (e.amount > 0) C.income else C.expense)
         }
       }
@@ -408,14 +416,107 @@ fun shareBitmap(ctx: Context, bmp: Bitmap, title: String, name: String = "upi-qr
     text = { Text("If the UPI app says it worked, we'll record the payment and settle up.", style = T.body, color = C.secondary) },
     confirmButton = { TextButton({
       val amount = paying ?: 0
-      val acc = db.accounts.firstOrNull { it.id == Prefs.lastAccountId && it.archivedAt == null }?.id ?: db.accounts.firstOrNull { it.archivedAt == null }?.id
-      Store.update { d -> d.copy(
-        transactions = if (acc != null) d.transactions + Txn(type = "expense", amount = amount, accountId = acc, payee = f.name, note = "Settled up", source = "settle") else d.transactions,
-        splitEntries = d.splitEntries + SplitEntry(friendId = id, amount = amount, note = "Paid by UPI", groupId = groupId)) }
-      Services.refreshWidget(); Ui.show("Settled with ${f.name}")
+      val acc = SplitMoney.defaultAccount(db.accounts, listOf(Prefs.lastAccountId))
+      var made: SplitEntry? = null
+      Store.update { d -> SplitMoney.settle(d, id, f.name, -amount, groupId, acc, note = "Paid by UPI").let { (nd, e) -> made = e; nd } }
+      Services.refreshWidget()
+      val from = db.accounts.firstOrNull { it.id == acc }?.let { " from ${it.name}" } ?: ""
+      Ui.show("Paid ${f.name} ${Money.format(amount)}$from") { made?.let { e -> Store.update { SplitMoney.undo(it, setOf(e.id)) }; Services.refreshWidget() } }
       askPaid = false; paying = null
     }) { Text("Yes, I Paid", color = C.accent, style = T.headline) } },
     dismissButton = { TextButton({ askPaid = false; paying = null }) { Text("No", color = C.accent, style = T.body) } })
+}
+
+/**
+ * Settle Up: marks what's owed as paid and records the money, so the account balance stays right (SplitMoney).
+ * One person can pay part of it. With an entry id, only the money for a settle-up a friend sent from Paisa Pulse.
+ * Same as iOS SettleSheet.
+ */
+@Composable fun SettleSheet(r: Sheet.Settle) {
+  val db by Store.db.collectAsState()
+  val single = r.items.singleOrNull()
+  val recordOnly = r.entryId != null
+  val choices = db.accounts.filter { it.archivedAt == null && !it.isHidden }.sortedBy { it.sortOrder }
+  var amount by remember { mutableStateOf(if (single != null && !recordOnly) SplitMoney.amountText(kotlin.math.abs(single.balance)) else "") }
+  var account by remember { mutableStateOf(SplitMoney.defaultAccount(Store.value.accounts, listOf(r.preferredAccount, Prefs.lastAccountId)) ?: "") }
+  var day by remember { mutableStateOf(java.time.LocalDate.now()) }
+  var picking by remember { mutableStateOf(false) }
+  val theyPay = r.items.any { it.balance > 0 }
+  val youPay = r.items.any { it.balance < 0 }
+  // What one person pays now: up to what's owed.
+  val paid: Long? = when {
+    single == null -> null
+    recordOnly -> kotlin.math.abs(single.balance)
+    else -> Money.parse(amount)?.takeIf { it <= kotlin.math.abs(single.balance) }
+  }
+  PSheet({ Ui.sheet = null }) {
+    SheetHeader(if (recordOnly) "Record the Money" else "Settle Up", canSave = single == null || paid != null, saveLabel = if (recordOnly) "Add" else "Settle",
+      onCancel = { Ui.sheet = null }) {
+      val acc = account.ifBlank { null }
+      // Today keeps the time; an earlier day is that day.
+      val at = if (day == java.time.LocalDate.now()) now() else day.atTime(java.time.LocalTime.now()).atZone(zone).toInstant().toEpochMilli()
+      if (recordOnly) {
+        val s = single; val entryId = r.entryId
+        if (s != null && entryId != null && acc != null) {
+          var made: Txn? = null
+          Store.update { d -> SplitMoney.record(d, entryId, s.name, s.balance, acc, at, r.note).also { made = it.transactions.last() } }
+          Services.refreshWidget()
+          Ui.show(if (s.balance > 0) "${s.name} paid you ${Money.format(s.balance)}" else "Paid ${s.name} ${Money.format(-s.balance)}") {
+            made?.let { t -> Store.update { d -> d.copy(transactions = d.transactions.filterNot { it.id == t.id }) }; Services.refreshWidget() }
+          }
+        }
+        Ui.sheet = null
+        return@SheetHeader
+      }
+      val made = mutableListOf<String>()
+      Store.update { d0 ->
+        var d = d0
+        r.items.forEach { i ->
+          val amt = if (single == null) i.balance else (paid ?: 0L) * (if (i.balance > 0) 1 else -1)
+          if (amt != 0L) { val (nd, e) = SplitMoney.settle(d, i.friendId, i.name, amt, r.groupId, acc, at, r.note); d = nd; made += e.id }
+        }
+        d
+      }
+      Services.refreshWidget()
+      val p = paid
+      val text = if (single != null && p != null && p < kotlin.math.abs(single.balance)) {
+        if (single.balance > 0) "${single.name} paid ${Money.format(p)}" else "Paid ${single.name} ${Money.format(p)}"
+      } else if (single != null) "Settled with ${single.name}" else "Settled up everyone"
+      Ui.show(text) { Store.update { SplitMoney.undo(it, made.toSet()) }; Services.refreshWidget() }
+      Ui.sheet = null
+    }
+    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+      if (single != null) {
+        item {
+          Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Avatar(single.name, 52.dp)
+            Text(if (single.balance > 0) "${single.name} paid you" else "You paid ${single.name}", style = T.subhead, color = C.secondary, modifier = Modifier.padding(top = 6.dp))
+            if (recordOnly) Text(Money.format(kotlin.math.abs(single.balance)), style = T.amount(40, FontWeight.Bold), color = C.label)
+          }
+        }
+        if (!recordOnly) group(footer = if (single.balance > 0) "${single.name} owes you ${Money.format(single.balance)}. A smaller amount leaves the rest open."
+          else "You owe ${single.name} ${Money.format(-single.balance)}. A smaller amount leaves the rest open.") {
+          FieldRow(amount, { amount = it }, "Amount", number = true)
+        }
+      } else group {
+        r.items.forEachIndexed { i, p ->
+          if (i > 0) Divider(64.dp)
+          PRow(p.name, leading = { Avatar(p.name) }) {
+            Column(horizontalAlignment = Alignment.End) {
+              Text(Money.format(kotlin.math.abs(p.balance)), style = T.amount(17), color = if (p.balance > 0) C.income else C.expense)
+              Text(if (p.balance > 0) "paid you" else "you paid", style = T.caption2, color = C.secondary)
+            }
+          }
+        }
+      }
+      group(footer = SplitMoney.footer(theyPay, youPay, account.isNotBlank())) {
+        PickerRow(if (theyPay && youPay) "Account" else if (theyPay) "Received in" else "Paid from",
+          listOf("" to "Don't move money") + choices.map { it.id to it.name }, account) { account = it }
+        Divider(); PRow("On", value = "${shortDate.format(day)} ${day.year}", valueColor = C.accent, onClick = { picking = true })
+      }
+    }
+  }
+  if (picking) DayPickerDialog(day, onDismiss = { picking = false }) { d -> day = minOf(d, java.time.LocalDate.now()); picking = false }
 }
 
 @Composable fun GroupScreen(id: String) {
@@ -445,9 +546,10 @@ fun shareBitmap(ctx: Context, bmp: Bitmap, title: String, name: String = "upi-qr
       Divider()
       PRow("Add People", titleColor = C.accent, leading = { Icon2("person.badge.plus") }, onClick = { Ui.sheet = Sheet.GroupForm(id) })
     }
-    if (b.values.any { it != 0L }) group(footer = "Marks every balance in this group as paid.") {
-      PRow("Settle Up Everyone", titleColor = C.accent, leading = { Icon2("checkmark.circle") }, onClick = {
-        Store.update { d -> d.copy(splitEntries = d.splitEntries + b.filterValues { it != 0L }.map { (f, v) -> SplitEntry(friendId = f, amount = -v, note = "Settled up", groupId = id) }) }
+    if (b.values.any { it != 0L }) group(footer = "Marks every balance in this group as paid and records the money.") {
+      PRow("Settle Up Everyone…", titleColor = C.accent, leading = { Icon2("checkmark.circle") }, onClick = {
+        val items = b.filterValues { it != 0L }.map { (f, v) -> SettleItem(f, db.friends.firstOrNull { it.id == f }?.name ?: "Friend", v) }.sortedBy { it.name.lowercase() }
+        Ui.sheet = Sheet.Settle(items, groupId = id)
       })
     }
     group("Activity") {

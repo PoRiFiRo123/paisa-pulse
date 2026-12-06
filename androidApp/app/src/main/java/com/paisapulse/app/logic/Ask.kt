@@ -114,7 +114,7 @@ object Ask {
 
   private val generic = setOf("bank", "card", "credit", "debit", "account", "savings", "saving", "current", "salary", "cash", "wallet", "my")
 
-  private fun account(t: String, d: Data): String? = d.accounts.filter { it.archivedAt == null && it.id != LoanMoney.ACCOUNT }.firstOrNull { a ->
+  private fun account(t: String, d: Data): String? = d.accounts.filter { it.archivedAt == null && !it.isHidden }.firstOrNull { a ->
     (listOf(a.name) + listOfNotNull(a.institution)).flatMap { n -> listOf(n.lowercase()) + n.lowercase().split(Regex("\\s+")) }
       .filter { it.length >= 3 && it !in generic }.any { ri("\\b${Regex.escape(it)}\\b").containsMatchIn(t) }
   }?.id
@@ -243,7 +243,7 @@ object Ask {
         val acc = q.accountId?.let { id -> d.accounts.firstOrNull { it.id == id } }
         if (acc != null) Answer("${acc.name}: ${Money.format(kotlin.math.abs(b[acc.id] ?: 0))}${if ((b[acc.id] ?: 0) < 0) " due" else ""}.", b[acc.id] ?: 0)
         else {
-          val shown = d.accounts.filter { it.archivedAt == null && it.excludeFromTotals != true && it.id != LoanMoney.ACCOUNT }
+          val shown = d.accounts.filter { it.archivedAt == null && it.excludeFromTotals != true && !it.isHidden }
           val total = shown.sumOf { b[it.id] ?: 0 }
           Answer("You have ${Money.format(kotlin.math.abs(total))}${if (total < 0) " due" else ""} across ${plural(shown.size, "account")}.", total)
         }

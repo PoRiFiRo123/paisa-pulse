@@ -411,6 +411,8 @@ struct InboxView: View {
   @Environment(Router.self) private var router
   @State private var cloud = Cloud.shared
   @State private var busy = false
+  /// After confirming a settle-up: record the money too (SplitMoney), like Settle Up does.
+  @State private var recording: SettleRequest?
 
   var body: some View {
     let s = cloud.state
@@ -450,7 +452,19 @@ struct InboxView: View {
                 .font(.headline)
               if let n = st.note { Text(n).font(.subheadline).foregroundStyle(.secondary) }
               HStack {
-                Button("Confirm") { run(router, $busy) { try await cloud.respondSettlement(st.id, confirm: true) } }.buttonStyle(.borderedProminent)
+                Button("Confirm") {
+                  run(router, $busy) {
+                    try await cloud.respondSettlement(st.id, confirm: true)
+                    // Same currency only: the money is recorded in your main currency.
+                    guard st.currency == Money.base else { return }
+                    let theyPaid = st.to == me, other = theyPaid ? st.from : st.to
+                    let item = SettleItem(friendId: other, name: who(other), balance: theyPaid ? st.amount : -st.amount)
+                    await MainActor.run {
+                      recording = SettleRequest(items: [item], existingEntryId: "\(CloudLogic.mirrorPrefix)settle:\(st.id)", note: st.note ?? "Settled up")
+                    }
+                  }
+                }
+                .buttonStyle(.borderedProminent)
                 Button(st.to == me ? "Didn't Get It" : "Not Me", role: .destructive) { run(router, $busy) { try await cloud.respondSettlement(st.id, confirm: false) } }
                   .buttonStyle(.bordered)
               }
@@ -481,6 +495,7 @@ struct InboxView: View {
     }
     .navigationTitle("Inbox")
     .navigationBarTitleDisplayMode(.inline)
+    .sheet(item: $recording) { r in NavigationStack { SettleSheet(request: r) }.environment(router) }
     .refreshable { await cloud.syncNow() }
     .task {
       while !Task.isCancelled {

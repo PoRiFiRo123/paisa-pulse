@@ -48,7 +48,7 @@ struct AccountsView: View {
         }
         .padding(.bottom, 8)
 
-        let archived = accounts.filter { $0.archivedAt != nil && $0.id != LoanMoney.accountId }
+        let archived = accounts.filter { $0.archivedAt != nil && !$0.isHidden }
         if !archived.isEmpty {
           Text("Archived").font(.headline).foregroundStyle(.secondary).padding(.top, 8)
           ForEach(archived) { a in

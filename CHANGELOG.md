@@ -4,6 +4,11 @@ Newest first. Every push to `main` becomes a GitHub Release `build-<number>` wit
 `PaisaPulse.apk` (Android) and `PaisaPulse.ipa` (iPhone, free Apple ID). See [docs/INSTALL.md](docs/INSTALL.md).
 
 ## [Unreleased]
+- Splits: Settle Up records the money. When a friend pays you back it goes into the account you pick (the one you paid from by default) as money back, not income, since your spending already counts only your share; when you pay them, it's an expense from that account. Part payments, an earlier date and "Don't move money" work too. Deleting a settle-up from someone's history removes its money as well.
+- A split's details say who has paid you back ("paid you back", "owes ₹694 of ₹1,394"); tap a person to settle up. The money a friend paid back links to them.
+- Requests carry your UPI ID in the message, and the pay page leads with Copy UPI ID and the QR code (with Save QR Code), because many UPI apps decline payment links between people ("declined for security reasons"). Messages to a whole group no longer use the first person's amount for everyone.
+- Paying a friend: Copy UPI ID next to "Pay with…"; Paisa Pulse asks "Did it go through?" when you come back.
+- Inbox: after confirming a settle-up from a friend on Paisa Pulse, record the money in one step.
 - Browse: a new tab with every feature in one place, grouped by what it's for, each saying what it's doing now ("1 heading over", "₹1,200 owed to you"), and one search for features and settings (Hinglish too: "udhaar", "hisaab"). Settings moved inside it (the gear) and now holds only preferences.
 - Get started on Home: five steps (say an expense, bank messages, a budget, a split, a widget) that tick themselves off; hide it any time.
 - One-time tips where they help (hold the mic for Ask, screenshots in Quick Add, swiping a transaction, the budget tick), each shown once.

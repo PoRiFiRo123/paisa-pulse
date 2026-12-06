@@ -107,7 +107,7 @@ enum Ask {
   private static let generic: Set<String> = ["bank", "card", "credit", "debit", "account", "savings", "saving", "current", "salary", "cash", "wallet", "my"]
 
   private static func account(_ t: String, _ d: DataSet) -> String? {
-    for a in d.accounts where a.archivedAt == nil && a.id != LoanMoney.accountId {
+    for a in d.accounts where a.archivedAt == nil && !a.isHidden {
       var names: [String] = [a.name.lowercased()]
       if let i = a.institution { names.append(i.lowercased()) }
       var words: [String] = []
@@ -252,7 +252,7 @@ enum Ask {
         let v = b[acc.id] ?? 0
         return Answer(text: "\(acc.name): \(Money.format(abs(v)))\(v < 0 ? " due" : "").", amount: v)
       }
-      let shown = d.accounts.filter { $0.archivedAt == nil && !$0.excludeFromTotals && $0.id != LoanMoney.accountId }
+      let shown = d.accounts.filter { $0.archivedAt == nil && !$0.excludeFromTotals && !$0.isHidden }
       let total = shown.reduce(0) { $0 + (b[$1.id] ?? 0) }
       return Answer(text: "You have \(Money.format(abs(total)))\(total < 0 ? " due" : "") across \(plural(shown.count, "account")).", amount: total)
     case .unknown:

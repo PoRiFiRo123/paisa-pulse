@@ -142,7 +142,7 @@ enum AskAI {
     #if canImport(FoundationModels)
     if #available(iOS 26.0, *) {
       let cats = d.categories.filter { $0.archivedAt == nil }.map(\.name)
-      let accts = d.accounts.filter { $0.archivedAt == nil && $0.id != LoanMoney.accountId }.map(\.name)
+      let accts = d.accounts.filter { $0.archivedAt == nil && !$0.isHidden }.map(\.name)
       let people = d.friends.map(\.name)
       let instructions = """
         You turn a question about the user's own spending into fields. Indian English and Hinglish are common \

@@ -1,9 +1,11 @@
 package com.paisapulse.app.logic
 
 import com.paisapulse.app.data.Account
+import com.paisapulse.app.data.AccountType
 import com.paisapulse.app.data.Db
 import com.paisapulse.app.data.Loan
 import com.paisapulse.app.data.LoanPayment
+import com.paisapulse.app.data.SplitEntry
 import com.paisapulse.app.data.Txn
 import com.paisapulse.app.data.TxnType
 import com.paisapulse.app.data.now
@@ -65,13 +67,138 @@ object SplitMath {
   fun upiUri(upiId: String, name: String, amount: Long, note: String?): String =
     "upi://pay?pa=${enc(upiId)}&pn=${enc(name)}&am=${rupees(amount)}&cu=INR" + (note?.let { "&tn=${enc(it.take(50))}" } ?: "")
 
-  /** Static pay page on GitHub Pages; the details are only in the #fragment. */
-  fun payPageUrl(upiId: String, name: String, amount: Long, note: String?): String =
-    "https://porifiro123.github.io/paisa-pulse/pay/#pa=${enc(upiId)}&pn=${enc(name)}&am=${rupees(amount)}" + (note?.let { "&tn=${enc(it.take(50))}" } ?: "")
+  /** Static pay page on GitHub Pages; the details are only in the #fragment. No amount: the payer types it. */
+  fun payPageUrl(upiId: String, name: String, amount: Long?, note: String?): String =
+    "https://porifiro123.github.io/paisa-pulse/pay/#pa=${enc(upiId)}&pn=${enc(name)}" + (amount?.let { "&am=${rupees(it)}" } ?: "") +
+      (note?.let { "&tn=${enc(it.take(50))}" } ?: "")
 
+  /**
+   * The request text. The UPI ID is in the message itself: many UPI apps decline payment links for people
+   * (only "pay to UPI ID" and QR codes work), so the link is for the QR and details. Same as iOS.
+   */
   fun requestMessage(friend: String, amount: Long, note: String?, upiId: String, myName: String): String =
-    "Hi $friend, your share${note?.let { " for $it" } ?: ""} is ${Money.format(amount)}. Pay me on UPI: ${payPageUrl(upiId, myName, amount, note)}"
+    "Hi $friend, your share${note?.let { " for $it" } ?: ""} is ${Money.format(amount)}.\nPay me on UPI: $upiId\nQR code and details: ${payPageUrl(upiId, myName, amount, note)}"
+
+  /** One message for everyone in a split; the link has no amount since each person pays their own. */
+  fun groupRequestMessage(people: List<Pair<String, Long>>, note: String?, upiId: String, myName: String): String =
+    "Split${note?.let { " for $it" } ?: ""}:\n" + people.joinToString("\n") { "${it.first}: ${Money.format(it.second)}" } +
+      "\nTotal ${Money.format(people.sumOf { it.second })}.\nPay me on UPI: $upiId\nQR code and details: ${payPageUrl(upiId, myName, null, note)}"
 }
+
+/** One person to settle with: their balance (> 0 they owe you, < 0 you owe them). */
+data class SettleItem(val friendId: String, val name: String, val balance: Long)
+
+/**
+ * Settling up, same as iOS SplitSettle (Stage3.swift), with the same tests.
+ * [open] says which split amounts are still owed once settle-ups count: a settle-up pays off the oldest amounts
+ * first, and one made inside a group pays that group's amounts first.
+ */
+object SplitSettle {
+  /** Open amount per entry id, with the entry's sign (0 = paid off). */
+  fun open(entries: List<SplitEntry>): Map<String, Long> {
+    val out = HashMap<String, Long>()
+    entries.groupBy { it.friendId }.values.forEach { mine ->
+      val sorted = mine.sortedWith(compareBy<SplitEntry>({ it.occurredAt }, { it.createdAt }, { it.id }))
+      val left = HashMap<String, Long>()
+      sorted.mapNotNull { it.groupId }.distinct().forEach { g -> fifo(sorted.filter { it.groupId == g }.map { it.id to it.amount }, left) }
+      // Then everything still open, groups included, in time order.
+      fifo(sorted.map { it.id to if (it.groupId == null) it.amount else left[it.id] ?: 0L }.filter { it.second != 0L }, left)
+      sorted.forEach { out[it.id] = left[it.id] ?: 0L }
+    }
+    return out
+  }
+
+  private class Open(val id: String, var left: Long)
+
+  /** Each amount pays off the oldest open amounts of the other sign; what's left of it stays open. */
+  private fun fifo(items: List<Pair<String, Long>>, left: MutableMap<String, Long>) {
+    val queue = ArrayDeque<Open>()
+    for ((id, amount) in items) {
+      var r = amount
+      while (r != 0L && queue.isNotEmpty() && (queue.first().left > 0) != (r > 0)) {
+        val q = queue.first()
+        if (kotlin.math.abs(q.left) <= kotlin.math.abs(r)) { r += q.left; left[q.id] = 0L; queue.removeFirst() }
+        else { q.left += r; left[q.id] = q.left; r = 0L }
+      }
+      left[id] = r
+      if (r != 0L) queue.addLast(Open(id, r))
+    }
+  }
+
+  /** What the transaction detail says about one person's part of a split, and whether it's settled. */
+  fun status(amount: Long, left: Long): Pair<String, Boolean> = when {
+    amount >= 0 && left <= 0 -> "paid you back" to true
+    amount >= 0 -> (if (left < amount) "owes ${Money.format(left)} of ${Money.format(amount)}" else "owes ${Money.format(amount)}") to false
+    left >= 0 -> "you paid them back" to true
+    else -> (if (left > amount) "you owe ${Money.format(-left)} of ${Money.format(-amount)}" else "paid, you owe ${Money.format(-amount)}") to false
+  }
+}
+
+/**
+ * Settling up moves real money, same as iOS SplitMoney. A friend paying you back arrives in an account as a
+ * transfer from a hidden, archived "Splits" account: your spending already counts only your share, so it isn't
+ * income. Paying a friend back is an expense (your share of what they paid). The money is linked to its split
+ * entry by `externalId = "settle:<entry id>"`, so removing the settle-up removes the money too.
+ */
+object SplitMoney {
+  const val ACCOUNT = "splits"
+  fun account() = Account(id = ACCOUNT, name = "Splits", type = "cash", color = "#5E5CE6", icon = "person.2.fill", excludeFromTotals = true, archivedAt = now())
+  fun link(entryId: String) = "settle:$entryId"
+  fun entryId(t: Txn): String? = t.externalId?.takeIf { t.source == "settle" && it.startsWith("settle:") }?.removePrefix("settle:")
+  fun payee(name: String, theyPaid: Boolean) = if (theyPaid) "$name paid back" else "Paid back $name"
+
+  /** Unless you pick another: the first of [preferred] that's open and not a credit card (UPI money lands in a bank), else the first such account. */
+  fun defaultAccount(accounts: List<Account>, preferred: List<String?>): String? {
+    val open = accounts.filter { it.archivedAt == null && !it.isHidden }.sortedBy { it.sortOrder }
+    val usable = open.filter { it.kind != AccountType.Card }
+    return preferred.filterNotNull().firstOrNull { p -> usable.any { it.id == p } } ?: (usable.firstOrNull() ?: open.firstOrNull())?.id
+  }
+
+  /** The amount field's text: 1394 or 1394.50. */
+  fun amountText(p: Long) = if (p % 100 == 0L) "${p / 100}" else "%d.%02d".format(p / 100, p % 100)
+
+  /** Under the account picker. */
+  fun footer(theyPay: Boolean, youPay: Boolean, recording: Boolean): String = when {
+    !recording -> "Only the split balance changes. Pick this if the money is already in Activity."
+    theyPay && youPay -> "What friends paid you goes into this account; what you paid comes out of it as spending (your share)."
+    theyPay -> "Recorded as money back into this account. It isn't income: your spending already counts only your share."
+    else -> "Recorded as spending from this account: your share of what they paid."
+  }
+
+  /** The money for a settle-up of [amount] (> 0 they paid you, < 0 you paid them). */
+  fun money(entryId: String, name: String, amount: Long, accountId: String, at: Long, note: String = "Settled up"): Txn =
+    if (amount > 0) Txn(type = "transfer", amount = amount, accountId = ACCOUNT, toAccountId = accountId, payee = payee(name, true), note = note,
+      occurredAt = at, source = "settle", externalId = link(entryId))
+    else Txn(type = "expense", amount = -amount, accountId = accountId, payee = payee(name, false), note = note,
+      occurredAt = at, source = "settle", externalId = link(entryId))
+
+  /** Settles [amount] with a friend (> 0 they paid you, < 0 you paid them): the split entry that clears it and, with an account, the money. */
+  fun settle(d: Db, friendId: String, name: String, amount: Long, groupId: String?, accountId: String?, at: Long = now(), note: String = "Settled up"): Pair<Db, SplitEntry> {
+    val e = SplitEntry(friendId = friendId, amount = -amount, note = note, groupId = groupId, occurredAt = at)
+    val d1 = d.copy(splitEntries = d.splitEntries + e)
+    return (if (accountId != null) record(d1, e.id, name, amount, accountId, at, note) else d1) to e
+  }
+
+  /** Only the money, for a settle-up already in the balance (one a friend sent from Paisa Pulse). */
+  fun record(d: Db, entryId: String, name: String, amount: Long, accountId: String, at: Long = now(), note: String = "Settled up"): Db {
+    val d1 = if (amount > 0 && d.accounts.none { it.id == ACCOUNT }) d.copy(accounts = d.accounts + account()) else d
+    return d1.copy(transactions = d1.transactions + money(entryId, name, amount, accountId, at, note))
+  }
+
+  /** Deletes a settle-up from a person's history, and the money recorded with it (soft delete, like any transaction). */
+  fun remove(d: Db, entryId: String): Db = d.copy(splitEntries = d.splitEntries.filterNot { it.id == entryId },
+    transactions = d.transactions.map { if (it.externalId == link(entryId) && it.deletedAt == null) it.copy(deletedAt = now(), updatedAt = now()) else it })
+
+  /** Undo right after settling: the entries and their money are gone completely. */
+  fun undo(d: Db, entryIds: Set<String>): Db {
+    val links = entryIds.map { link(it) }.toSet()
+    return d.copy(splitEntries = d.splitEntries.filterNot { it.id in entryIds }, transactions = d.transactions.filterNot { it.externalId in links })
+  }
+}
+
+/** Accounts the app keeps for itself (archived, hidden from lists and pickers): Lent & Borrowed and split settle-ups. */
+object HiddenAccounts { val ids = setOf(LoanMoney.ACCOUNT, SplitMoney.ACCOUNT) }
+val Account.isHidden get() = id in HiddenAccounts.ids
 
 /** Data clean-up, same as iOS Cleanup. */
 object Cleanup {

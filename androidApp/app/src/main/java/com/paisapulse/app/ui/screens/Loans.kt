@@ -271,7 +271,7 @@ object DataCleanup {
 }
 
 /** Accounts money can move to or from for a loan (not archived, not the hidden Loans account). */
-fun loanAccounts(accounts: List<Account>) = accounts.filter { it.archivedAt == null && it.id != LoanMoney.ACCOUNT }.sortedBy { it.sortOrder }
+fun loanAccounts(accounts: List<Account>) = accounts.filter { it.archivedAt == null && !it.isHidden }.sortedBy { it.sortOrder }
 
 /** Amount + which account the repayment came into (lent) or went out of (borrowed). */
 @Composable fun RepaymentDialog(l: Loan, left: Long, accounts: List<Account>, onDismiss: () -> Unit, onSave: (Long, String?) -> Unit) {

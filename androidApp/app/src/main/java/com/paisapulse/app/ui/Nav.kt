@@ -78,6 +78,9 @@ sealed interface Sheet {
   data class LoanForm(val id: String?) : Sheet
   /** Ask people who owe you (Messages, QR, link). amounts: friend id → paise. */
   data class Request(val note: String?, val amounts: Map<String, Long>) : Sheet
+  /** Settle Up and record the money (SplitMoney). With [entryId]: only the money for a settle-up a friend sent. */
+  data class Settle(val items: List<com.paisapulse.app.logic.SettleItem>, val groupId: String? = null, val preferredAccount: String? = null,
+    val entryId: String? = null, val note: String = "Settled up") : Sheet
   data object HomeLayout : Sheet
   data class TripForm(val kind: String = "trip", val editId: String? = null) : Sheet
   data class Wallet(val tripId: String) : Sheet

@@ -264,9 +264,17 @@ object Search {
   val l = remember(db) { Lookups(db) }
   val (icon, color) = l.badge(t)
   val splits = db.splitEntries.filter { it.txnId == t.id }
+  // What's still owed on this split once settle-ups count (oldest paid first).
+  val open: Map<String, Long> = if (splits.isEmpty()) emptyMap() else splits.map { it.friendId }.toSet().let { people -> SplitSettle.open(db.splitEntries.filter { it.friendId in people }) }
   // A transfer made by a loan (LoanMoney) is changed from the loan, so the two stay in step.
   val loan = if (t.source == "loan") db.loans.firstOrNull { it.txnId == t.id }
     ?: db.loanPayments.firstOrNull { it.txnId == t.id }?.let { p -> db.loans.firstOrNull { it.id == p.loanId } } else null
+  // The person a settle-up's money is for (SplitMoney): by its link, or (older ones) by name.
+  val settledWith = if (t.source != "settle") null else SplitMoney.entryId(t)?.let { e -> db.splitEntries.firstOrNull { it.id == e } }
+    ?.let { e -> db.friends.firstOrNull { it.id == e.friendId } }
+    ?: db.friends.firstOrNull { listOf(it.name, SplitMoney.payee(it.name, true), SplitMoney.payee(it.name, false)).contains(t.payee ?: "") }
+  // Money a friend paid back comes in from the hidden Splits account; it's changed from their history, not here.
+  val settleTransfer = t.source == "settle" && t.kind == TxnType.Transfer
   val ctx = androidx.compose.ui.platform.LocalContext.current
   var savingTemplate by remember { mutableStateOf(false) }
   var viewing by remember { mutableStateOf(false) }
@@ -280,7 +288,7 @@ object Search {
     }
   }
   PScreen("", large = false, back = true, actions = {
-    if (loan == null) Text("Edit", style = T.body, color = C.accent, modifier = Modifier.glass(CircleShape).padding(horizontal = 16.dp, vertical = 11.dp)
+    if (loan == null && !settleTransfer) Text("Edit", style = T.body, color = C.accent, modifier = Modifier.glass(CircleShape).padding(horizontal = 16.dp, vertical = 11.dp)
       .then(Modifier.combinedClickableCompat({ Ui.sheet = Sheet.Add(t.kind, editId = t.id) }, {})))
   }) {
     item {
@@ -310,6 +318,7 @@ object Search {
           chevron = true, onClick = { Ui.push(Route.TripDetail(trip.id)) })
       }
       loan?.let { ln -> Divider(); PRow("Lent & Borrowed", value = if (ln.lent) "Lent to ${ln.person}" else "Borrowed from ${ln.person}", chevron = true, onClick = { Ui.push(Route.LoanDetail(ln.id)) }) }
+      settledWith?.let { f -> Divider(); PRow("Settled up with", value = f.name, chevron = true, onClick = { Ui.push(Route.Friend(f.id)) }) }
       t.note?.takeIf { it.isNotBlank() }?.let { Divider(); PRow("Note", value = it) }
       if (!t.tags.isNullOrEmpty()) { Divider(); PRow("Tags", value = t.tags.joinToString(" ") { "#$it" }, valueColor = C.accent) }
       if (t.source != null && t.source != "manual") { Divider(); PRow("Added by", value = t.source.replaceFirstChar { it.uppercase() }) }
@@ -342,12 +351,14 @@ object Search {
       }
     }
     t.splitShare?.let { share ->
-      group("Split") {
+      group("Split", footer = if (splits.any { (open[it.id] ?: it.amount) != 0L }) "Tap a person to settle up and record the money." else null) {
         PRow("Your share", value = Money.format(share))
         splits.forEach { e ->
-          Divider(); PRow(db.friends.firstOrNull { it.id == e.friendId }?.name ?: "Friend",
-            value = if (e.amount >= 0) "owes ${Money.format(e.amount)}" else "paid, you owe ${Money.format(e.amount)}",
-            valueColor = if (e.amount >= 0) C.income else C.expense)
+          val (text, settled) = SplitSettle.status(e.amount, open[e.id] ?: e.amount)
+          Divider(); PRow(db.friends.firstOrNull { it.id == e.friendId }?.name ?: "Friend", chevron = true, onClick = { Ui.push(Route.Friend(e.friendId)) }) {
+            if (settled) Icon(Sym.of("checkmark.circle.fill"), null, tint = C.secondary, modifier = Modifier.padding(end = 4.dp).size(15.dp))
+            Text(text, style = T.body, color = if (settled) C.secondary else if (e.amount >= 0) C.income else C.expense, maxLines = 1)
+          }
         }
       }
     }
@@ -365,6 +376,10 @@ object Search {
       })
     }
     if (loan != null) group { Text("This was recorded in Lent & Borrowed. Change or delete it there so the two stay in step.", style = T.subhead, color = C.secondary, modifier = Modifier.padding(16.dp)) }
+    else if (settleTransfer) group {
+      Text("Recorded when you settled up with ${settledWith?.name ?: "a friend"}. To remove it, delete the settle-up from their history.",
+        style = T.subhead, color = C.secondary, modifier = Modifier.padding(16.dp))
+    }
     else group {
       PRow("Edit", titleColor = C.accent, leading = { Icon2("pencil") }, onClick = { Ui.sheet = Sheet.Add(t.kind, editId = t.id) })
       Divider(56.dp); PRow("Save as Template", titleColor = C.accent, leading = { Icon2("bolt.fill") }, onClick = { savingTemplate = true })

@@ -84,7 +84,7 @@ val AccountType.order get() = when (this) { AccountType.Bank -> 0; AccountType.C
         }
       }
     }
-    val archived = db.accounts.filter { it.archivedAt != null && it.id != LoanMoney.ACCOUNT }
+    val archived = db.accounts.filter { it.archivedAt != null && !it.isHidden }
     if (archived.isNotEmpty()) group("Archived") { archived.forEachIndexed { i, a -> if (i > 0) Divider(64.dp); AccountRow(a, b[a.id] ?: 0) } }
   }
 }

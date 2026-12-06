@@ -297,3 +297,12 @@ The user chose to rewrite iOS in SwiftUI; Android stays on this Expo app. Code i
   - The spending card shows Saved/Overspent only once income arrives (Left/Over of the budget before that); its pace line runs across the whole card.
   - Quick Add's Date sits under the account.
 - Design context for impeccable: `PRODUCT.md`. Critique snapshots in `.impeccable/critique/` are git-ignored.
+
+### Settle up moves money (Dec 2026, both apps)
+- **Settle Up…** (friend screen; **Settle Up Everyone…** in a group) opens `SettleSheet` (iOS `More/SplitsV2.swift`, Android `Splits2.kt` via `Sheet.Settle`): amount (part payments; one person only), account or "Don't move money", date. User's case: a friend paid back by UPI and the bank balance never moved.
+- `SplitMoney` (Swift `Shared/Stage3.swift`, Kotlin `logic/Stage3.kt`; tests `SettleTests` / `SettleTest`, same cases): they paid you → transfer from the hidden archived account id `splits` ("Splits", `excludeFromTotals`) into the account (not income: spending already counts only `splitShare`); you paid → expense, payee "Paid back X". Both `source = "settle"`, linked by `externalId = "settle:<split entry id>"`; deleting the entry in the person's history soft-deletes its money (`SplitMoney.remove`). Entry notes stay "Settled up" / "Paid by UPI" (cloud sync reads them). "Did it go through?" uses it too.
+- Default account (`SplitMoney.defaultAccount`): the account their latest split was paid from, then the last-used one, skipping credit cards (UPI lands in a bank).
+- `HiddenAccounts` / `Account.isHidden` = `loans` + `splits`: use it, not one id, wherever archived accounts are listed or matched.
+- `SplitSettle.open` (FIFO, a group's settle-ups pay that group first) → transaction detail rows say "paid you back" / "owes ₹X of ₹Y" (`SplitSettle.status`) and push to the friend. A settle-up transfer shows "Settled up with" and has no Edit (changed from the person's history).
+- Inbox: confirming a friend's settle-up (same currency) offers "Record the Money" for the mirror entry (`c:settle:<id>`).
+- UPI apps decline `upi://pay` links between people ("declined for security reasons"; collect requests ended Oct 2025), while "pay to UPI ID" and QR scans work. So `SplitMath.requestMessage` / `groupRequestMessage` put the UPI ID in the text (group links have no amount), the pay page (`docs/pay/index.html`) leads with Copy UPI ID + steps, then the QR (Save QR Code via the share sheet), with the app link last; on a computer the QR comes first. "Copy UPI ID" sits next to "Pay with…" in the app.
