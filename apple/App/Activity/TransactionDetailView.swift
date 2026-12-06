@@ -47,11 +47,26 @@ struct TransactionDetailView: View {
     return loans.first { $0.id == lid }
   }
 
+  /// The person a settle-up's money is for (SplitMoney): by its link, or (older ones) by name.
+  private var settledWith: Friend? {
+    guard txn.source == "settle" else { return nil }
+    if let id = SplitMoney.entryId(txn), let f = splitEntries.first(where: { $0.id == id })?.friendId { return friends.first { $0.id == f } }
+    let payee = txn.payee ?? ""
+    return friends.first { [$0.name, SplitMoney.payee($0.name, theyPaid: true), SplitMoney.payee($0.name, theyPaid: false)].contains(payee) }
+  }
+
+  /// Money a friend paid back comes in from the hidden Splits account; it's changed from their history, not here.
+  private var settleTransfer: Bool { txn.source == "settle" && txn.type == .transfer }
+
   var body: some View {
     let lookups = Lookups(accounts: accounts, categories: categories)
     let loan = loan
+    let settledWith = settledWith
     let badge = lookups.badge(txn)
     let mySplits = splitEntries.filter { $0.txnId == txn.id }
+    // What's still owed on this split once settle-ups count (oldest paid first).
+    let people = Set(mySplits.map(\.friendId))
+    let open: [String: Int] = mySplits.isEmpty ? [:] : SplitSettle.open(splitEntries.filter { people.contains($0.friendId) })
     List {
       Section {
         VStack(spacing: 10) {
@@ -91,6 +106,9 @@ struct TransactionDetailView: View {
             LabeledContent("Lent & Borrowed", value: loan.lent ? "Lent to \(loan.person)" : "Borrowed from \(loan.person)")
           }
         }
+        if let f = settledWith {
+          NavigationLink(value: NavRoute.friend(f.id)) { LabeledContent("Settled up with", value: f.name) }
+        }
         if let note = txn.note, !note.isEmpty { LabeledContent("Note", value: note) }
         if !txn.tags.isEmpty {
           LabeledContent("Tags") {
@@ -127,14 +145,22 @@ struct TransactionDetailView: View {
       }
 
       if let share = txn.splitShare {
-        Section("Split") {
+        Section {
           LabeledContent("Your share") { Text(Money.format(share)) }
           ForEach(mySplits) { e in
-            LabeledContent(friends.first { $0.id == e.friendId }?.name ?? "Friend") {
-              Text(e.amount >= 0 ? "owes \(Money.format(e.amount))" : "paid, you owe \(Money.format(-e.amount))")
-                .foregroundStyle(e.amount >= 0 ? Color.income : Color.expense)
+            let status = SplitSettle.status(amount: e.amount, left: open[e.id] ?? e.amount)
+            NavigationLink(value: NavRoute.friend(e.friendId)) {
+              LabeledContent(friends.first { $0.id == e.friendId }?.name ?? "Friend") {
+                HStack(spacing: 4) {
+                  if status.settled { Image(systemName: "checkmark.circle.fill").imageScale(.small) }
+                  Text(status.text)
+                }
+                .foregroundStyle(status.settled ? Color.secondary : e.amount >= 0 ? Color.income : Color.expense)
+              }
             }
           }
+        } header: { Text("Split") } footer: {
+          if mySplits.contains(where: { (open[$0.id] ?? $0.amount) != 0 }) { Text("Tap a person to settle up and record the money.") }
         }
       }
 
@@ -155,6 +181,11 @@ struct TransactionDetailView: View {
         Section {
           Text("This was recorded in Lent & Borrowed. Change or delete it there so the two stay in step.").font(.footnote).foregroundStyle(.secondary)
         }
+      } else if settleTransfer {
+        Section {
+          Text("Recorded when you settled up with \(settledWith?.name ?? "a friend"). To remove it, delete the settle-up from their history.")
+            .font(.footnote).foregroundStyle(.secondary)
+        }
       } else {
       Section {
         Button { router.add = AddRequest(type: txn.type, editing: txn) } label: { Label("Edit", systemImage: "pencil") }
@@ -174,7 +205,7 @@ struct TransactionDetailView: View {
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
       ToolbarItem(placement: .topBarTrailing) {
-        if loan == nil { Button("Edit") { router.add = AddRequest(type: txn.type, editing: txn) } }
+        if loan == nil && !settleTransfer { Button("Edit") { router.add = AddRequest(type: txn.type, editing: txn) } }
       }
     }
     .sheet(isPresented: $repeatSheet) {

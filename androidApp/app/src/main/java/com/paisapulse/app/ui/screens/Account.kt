@@ -386,7 +386,16 @@ private fun CoroutineScopeRun(scope: kotlinx.coroutines.CoroutineScope, busy: Mu
             style = T.headline, color = C.label)
           st.note?.let { Text(it, style = T.subhead, color = C.secondary) }
           Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button({ CoroutineScopeRun(scope, busy) { Cloud.respondSettlement(st.id, true) } }, colors = ButtonDefaults.buttonColors(containerColor = C.accent)) { Text("Confirm") }
+            Button({ CoroutineScopeRun(scope, busy) {
+              Cloud.respondSettlement(st.id, true)
+              // Then record the money too, like Settle Up (same currency only: it's recorded in your main currency).
+              if (st.currency == Money.base) {
+                val theyPaid = st.to == me
+                val other = if (theyPaid) st.from else st.to
+                Ui.sheet = Sheet.Settle(listOf(SettleItem(other, who(other), if (theyPaid) st.amount else -st.amount)),
+                  entryId = "${CloudLogic.MIRROR}settle:${st.id}", note = st.note ?: "Settled up")
+              }
+            } }, colors = ButtonDefaults.buttonColors(containerColor = C.accent)) { Text("Confirm") }
             OutlinedButton({ CoroutineScopeRun(scope, busy) { Cloud.respondSettlement(st.id, false) } }) { Text(if (st.to == me) "Didn't Get It" else "Not Me", color = C.expense) }
           }
         }

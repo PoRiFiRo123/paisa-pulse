@@ -4,56 +4,169 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <title>Pay with UPI · Paisa Pulse</title>
 <style>
-  :root { color-scheme: light dark; --bg: #F2F2F7; --card: #FFFFFF; --label: #000; --secondary: #8A8A8E; --accent: #5E5CE6; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #000; --card: #1C1C1E; --label: #FFF; --secondary: #8E8E93; --accent: #7D7AFF; } }
+  :root {
+    color-scheme: light dark;
+    --bg: #F2F2F7; --card: #FFFFFF; --label: #000; --secondary: #6C6C70; --fill: rgba(120,120,128,.12);
+    --sep: #E3E3E8; --accent: #5E5CE6; --accent-soft: rgba(94,92,230,.12); --ok: #248A3D;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #000; --card: #1C1C1E; --label: #FFF; --secondary: #98989F; --fill: rgba(120,120,128,.24);
+      --sep: #2C2C2E; --accent: #7D7AFF; --accent-soft: rgba(125,122,255,.18); --ok: #30D158; }
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--label);
-    font: 17px/1.4 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; padding: 24px; }
-  .card { width: 100%; max-width: 380px; background: var(--card); border-radius: 28px; padding: 28px 24px; text-align: center;
-    box-shadow: 0 10px 40px rgba(0,0,0,.08); }
-  .to { color: var(--secondary); font-size: 15px; }
-  .name { font-size: 22px; font-weight: 600; margin: 2px 0 14px; }
-  .amount { font: 700 46px/1.1 ui-rounded, -apple-system, "SF Pro Rounded", sans-serif; letter-spacing: -1px; }
-  .note { color: var(--secondary); margin-top: 6px; }
-  .qr { margin: 22px auto 8px; width: 220px; height: 220px; background: #fff; border-radius: 18px; padding: 10px; }
-  .qr svg { width: 100%; height: 100%; display: block; }
-  .hint { color: var(--secondary); font-size: 13px; }
-  a.pay { display: block; margin-top: 20px; padding: 15px; border-radius: 999px; background: var(--accent); color: #fff;
-    text-decoration: none; font-weight: 600; }
-  .id { margin-top: 14px; font-size: 14px; color: var(--secondary); word-break: break-all; }
-  button.copy { border: 0; background: none; color: var(--accent); font: inherit; font-size: 14px; cursor: pointer; }
-  .foot { margin-top: 18px; font-size: 12px; color: var(--secondary); }
-  .bad { color: var(--secondary); }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; min-height: 100svh; background: var(--bg); color: var(--label);
+    font: 17px/1.4 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    padding: max(20px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+  .card { width: 100%; max-width: 400px; margin: 0 auto; background: var(--card); border-radius: 28px; padding: 28px 20px 22px; }
+  .head { text-align: center; }
+  .avatar { width: 56px; height: 56px; margin: 0 auto 10px; border-radius: 50%; display: grid; place-items: center;
+    background: linear-gradient(160deg, #8E8CF5, #5E5CE6); color: #fff; font-size: 24px; font-weight: 600; }
+  .to { margin: 0; color: var(--secondary); font-size: 15px; }
+  .to strong { color: var(--label); font-weight: 600; }
+  .amount { margin: 2px 0 0; font: 700 48px/1.1 ui-rounded, "SF Pro Rounded", -apple-system, sans-serif; letter-spacing: -1px;
+    font-variant-numeric: tabular-nums; }
+  .note { margin: 4px 0 0; color: var(--secondary); font-size: 15px; overflow-wrap: anywhere; }
+  section { margin-top: 26px; }
+  h2 { margin: 0 0 10px; font-size: 13px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--secondary); }
+  .id { margin: 0; padding: 14px 16px; border-radius: 16px; background: var(--fill); font-size: 20px; font-weight: 600;
+    text-align: center; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+  :where(button, a.btn) { -webkit-tap-highlight-color: transparent; font: inherit; cursor: pointer; }
+  .primary, .secondary { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 52px;
+    margin-top: 10px; padding: 12px 18px; border: 0; border-radius: 999px; font-weight: 600; text-decoration: none; }
+  .primary { background: var(--accent); color: #fff; }
+  .secondary { background: var(--accent-soft); color: var(--accent); }
+  .quiet { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; margin-top: 4px;
+    color: var(--accent); font-weight: 600; text-decoration: none; border-radius: 12px; }
+  .primary.done { background: var(--ok); }
+  .secondary.done { color: var(--ok); }
+  .steps { margin: 16px 0 0; padding: 0; list-style: none; counter-reset: s; }
+  .steps li { position: relative; padding: 0 0 12px 34px; color: var(--secondary); font-size: 15px; }
+  .steps li:last-child { padding-bottom: 0; }
+  .steps li::before { counter-increment: s; content: counter(s); position: absolute; left: 0; top: 0; width: 22px; height: 22px;
+    border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 13px; font-weight: 700; display: grid; place-items: center; }
+  .steps b { color: var(--label); font-weight: 600; }
+  .link { border: 0; background: none; padding: 0 2px; color: var(--accent); font-weight: 600; font-size: 15px; min-height: 0; }
+  .or { display: flex; align-items: center; gap: 12px; margin: 26px 0 0; color: var(--secondary); font-size: 13px; }
+  .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--sep); }
+  .or + section { margin-top: 16px; }
+  .qr { width: 216px; height: 216px; margin: 0 auto; padding: 12px; background: #fff; border-radius: 20px; }
+  .qr svg { display: block; width: 100%; height: 100%; }
+  .hint { margin: 10px 0 0; color: var(--secondary); font-size: 13px; text-align: center; }
+  .foot { margin: 26px 0 0; padding-top: 16px; border-top: 1px solid var(--sep); color: var(--secondary); font-size: 12px; text-align: center; }
+  .bad { margin: 0; color: var(--secondary); text-align: center; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .primary, .secondary { transition: transform .12s ease, background-color .2s ease, color .2s ease; }
+    .primary:active, .secondary:active { transform: scale(.97); }
+  }
+  @media (min-width: 480px) { body { display: grid; place-items: center; } .card { padding: 32px 28px 24px; } }
 </style>
 </head>
 <body>
 <main class="card" id="card">
   <p class="bad">This payment link is incomplete. Ask your friend to send it again.</p>
 </main>
+<p class="sr" id="live" aria-live="polite"></p>
 <script src="qrcode.js"></script>
 <script>
-// Everything comes from the #fragment, which browsers never send to the server.
+// Everything comes from the #fragment, which browsers never send to a server.
+// Many UPI apps decline payment links between people ("declined for security reasons"), while paying to a
+// UPI ID or scanning a QR code always works, so those lead and the app link comes last.
 (function () {
   var p = new URLSearchParams(location.hash.slice(1));
-  var pa = p.get('pa'), pn = p.get('pn') || pa, am = p.get('am'), tn = p.get('tn');
-  if (!pa || !/^[\w.\-]{2,}@[a-zA-Z]{2,}$/.test(pa)) return;
-  var q = 'pa=' + encodeURIComponent(pa) + '&pn=' + encodeURIComponent(pn) + (am ? '&am=' + encodeURIComponent(am) : '') + '&cu=INR' + (tn ? '&tn=' + encodeURIComponent(tn) : '');
+  var pa = (p.get('pa') || '').trim(), pn = (p.get('pn') || '').trim() || pa, am = p.get('am'), tn = p.get('tn');
+  if (!/^[\w.\-]{2,}@[a-zA-Z]{2,}$/.test(pa)) return;
+  if (am && !(Number(am) > 0)) am = null;
+  var q = 'pa=' + encodeURIComponent(pa) + '&pn=' + encodeURIComponent(pn) + (am ? '&am=' + encodeURIComponent(am) : '') + '&cu=INR' +
+    (tn ? '&tn=' + encodeURIComponent(tn) : '');
   var upi = 'upi://pay?' + q;
-  var money = am ? '₹' + Number(am).toLocaleString('en-IN', { minimumFractionDigits: am.indexOf('.00') > 0 ? 0 : 2, maximumFractionDigits: 2 }) : '';
+  var whole = am && /\.00$/.test(am);
+  var money = am ? '₹' + Number(am).toLocaleString('en-IN', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 }) : '';
+  var plain = am ? (whole ? am.replace(/\.00$/, '') : am) : '';
   var esc = function (s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; };
+  // A phone pays here; a computer shows the QR code to scan.
+  var phone = window.matchMedia('(pointer: coarse)').matches;
+
   var qr = qrcode(0, 'M'); qr.addData(upi); qr.make();
-  document.getElementById('card').innerHTML =
-    '<div class="to">Pay</div><div class="name">' + esc(pn) + '</div>' +
-    (money ? '<div class="amount">' + money + '</div>' : '') +
-    (tn ? '<div class="note">' + esc(tn) + '</div>' : '') +
-    '<div class="qr">' + qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true }) + '</div>' +
-    '<div class="hint">Scan with any UPI app, or on your phone tap below.</div>' +
-    '<a class="pay" href="' + upi + '">Pay with a UPI app</a>' +
-    '<div class="id">' + esc(pa) + ' <button class="copy" id="copy">Copy</button></div>' +
-    '<div class="foot">Sent from Paisa Pulse. This page only shows the link you opened; nothing is stored.</div>';
-  document.getElementById('copy').onclick = function () { navigator.clipboard && navigator.clipboard.writeText(pa); this.textContent = 'Copied'; };
+
+  var head =
+    '<header class="head"><div class="avatar" aria-hidden="true">' + esc(pn.charAt(0).toUpperCase()) + '</div>' +
+    '<p class="to">Pay <strong>' + esc(pn) + '</strong></p>' +
+    (money ? '<p class="amount">' + money + '</p>' : '') +
+    (tn ? '<p class="note">for ' + esc(tn) + '</p>' : '') + '</header>';
+
+  var idBlock =
+    '<section aria-labelledby="h-id"><h2 id="h-id">' + (phone ? 'Pay to this UPI ID' : 'Or pay to this UPI ID') + '</h2>' +
+    '<p class="id">' + esc(pa) + '</p>' +
+    '<button type="button" class="' + (phone ? 'primary' : 'secondary') + '" id="copyId">Copy UPI ID</button>' +
+    (phone ? '<ol class="steps"><li>Open any UPI app</li><li>Choose <b>Pay to UPI ID</b> and paste</li>' +
+      '<li>' + (money ? 'Enter <b>' + money + '</b> <button type="button" class="link" id="copyAm">Copy amount</button>' : 'Enter the amount you owe') + '</li></ol>' : '') +
+    '</section>';
+
+  var qrBlock =
+    '<section aria-labelledby="h-qr"><h2 id="h-qr">' + (phone ? 'Scan the QR code' : 'Scan with any UPI app') + '</h2>' +
+    '<div class="qr" role="img" aria-label="UPI QR code to pay ' + esc(pn) + '">' + qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true }) + '</div>' +
+    (phone ? '<p class="hint">On this phone, save it and pick it from your gallery in the UPI app’s scanner.</p>' +
+      '<button type="button" class="secondary" id="saveQr">Save QR Code</button>' : '<p class="hint">Open a UPI app on your phone and scan.</p>') +
+    '</section>';
+
+  var appBlock = phone
+    ? '<section><a class="quiet btn" href="' + upi + '">Open in a UPI App</a>' +
+      '<p class="hint">Some UPI apps block payment links for safety. If yours does, use the UPI ID or the QR code.</p></section>'
+    : '';
+
+  document.getElementById('card').innerHTML = head +
+    (phone ? idBlock + '<p class="or">or</p>' + qrBlock + appBlock : qrBlock + idBlock) +
+    '<p class="foot">Sent from Paisa Pulse. The details are only in this link; nothing is stored.</p>';
+  document.title = 'Pay ' + pn + (money ? ' ' + money : '') + ' · UPI';
+
+  var live = document.getElementById('live');
+  function copy(text, button, done, label) {
+    var ok = function () {
+      button.textContent = done; button.classList.add('done'); live.textContent = done;
+      setTimeout(function () { button.textContent = label; button.classList.remove('done'); }, 2200);
+    };
+    if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).then(ok, function () { fallback(); }); }
+    else fallback();
+    function fallback() {
+      var t = document.createElement('textarea'); t.value = text; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
+      document.body.appendChild(t); t.select();
+      try { if (document.execCommand('copy')) ok(); } catch (e) {}
+      t.remove();
+    }
+  }
+  var idBtn = document.getElementById('copyId');
+  idBtn.onclick = function () { copy(pa, idBtn, 'Copied ✓', 'Copy UPI ID'); };
+  var amBtn = document.getElementById('copyAm');
+  if (amBtn) amBtn.onclick = function () { copy(plain, amBtn, 'Copied ✓', 'Copy amount'); };
+
+  // Save the QR as a PNG (share sheet where there is one, so "Save Image" puts it in the gallery).
+  var save = document.getElementById('saveQr');
+  if (save) save.onclick = function () {
+    var n = qr.getModuleCount(), cell = 10, quiet = 4, size = (n + quiet * 2) * cell;
+    var c = document.createElement('canvas'); c.width = c.height = size;
+    var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, size, size); g.fillStyle = '#000';
+    for (var r = 0; r < n; r++) for (var k = 0; k < n; k++) if (qr.isDark(r, k)) g.fillRect((k + quiet) * cell, (r + quiet) * cell, cell, cell);
+    c.toBlob(function (blob) {
+      if (!blob) return;
+      var name = 'pay-' + pn.replace(/[^\w]+/g, '-').toLowerCase() + '.png';
+      var file = new File([blob], name, { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file], title: 'UPI QR code' }).catch(function () {});
+      } else {
+        var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+        live.textContent = 'QR code saved';
+      }
+    }, 'image/png');
+  };
 })();
 </script>
 </body>

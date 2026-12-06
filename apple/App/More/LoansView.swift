@@ -190,7 +190,7 @@ struct LoanFormView: View {
   @State private var remind = true
   @State private var account = ""
   @Query(sort: \Account.sortOrder) private var allAccounts: [Account]
-  private var choices: [Account] { allAccounts.filter { $0.archivedAt == nil && $0.id != LoanMoney.accountId } }
+  private var choices: [Account] { allAccounts.filter { $0.archivedAt == nil && !$0.isHidden } }
 
   var body: some View {
     Form {
@@ -270,7 +270,7 @@ struct RepaymentForm: View {
   @FocusState private var focused: Bool
 
   var body: some View {
-    let choices = allAccounts.filter { $0.archivedAt == nil && $0.id != LoanMoney.accountId }
+    let choices = allAccounts.filter { $0.archivedAt == nil && !$0.isHidden }
     Form {
       Section {
         TextField("Amount", text: $amount).keyboardType(.decimalPad).focused($focused)

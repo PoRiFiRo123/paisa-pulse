@@ -78,7 +78,7 @@ struct CaptureView: View {
       if !people.isEmpty {
         Section("With People") {
           ForEach($people) { $d in
-            PeopleDraftRow(draft: $d, friends: friends, accounts: accounts.filter { $0.archivedAt == nil && $0.id != LoanMoney.accountId }, lookups: lookups)
+            PeopleDraftRow(draft: $d, friends: friends, accounts: accounts.filter { $0.archivedAt == nil && !$0.isHidden }, lookups: lookups)
           }
         }
       }

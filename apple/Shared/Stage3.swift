@@ -72,20 +72,170 @@ enum SplitMath {
   }
 
   /// The static pay page (GitHub Pages): the details travel only in the link's #fragment, never to a server.
-  static func payPageURL(to upiId: String, name: String, amount: Int, note: String?) -> URL? {
+  /// No amount: the payer types it.
+  static func payPageURL(to upiId: String, name: String, amount: Int?, note: String?) -> URL? {
     var c = URLComponents()
-    c.queryItems = [URLQueryItem(name: "pa", value: upiId), URLQueryItem(name: "pn", value: name),
-                    URLQueryItem(name: "am", value: String(format: "%.2f", Double(amount) / 100))]
+    c.queryItems = [URLQueryItem(name: "pa", value: upiId), URLQueryItem(name: "pn", value: name)]
+      + (amount.map { [URLQueryItem(name: "am", value: String(format: "%.2f", Double($0) / 100))] } ?? [])
       + (note.map { [URLQueryItem(name: "tn", value: String($0.prefix(50)))] } ?? [])
     return URL(string: "https://porifiro123.github.io/paisa-pulse/pay/#" + (c.percentEncodedQuery ?? ""))
   }
 
+  /// The request text. The UPI ID is in the message itself: many UPI apps decline payment links between people
+  /// (only "pay to UPI ID" and QR codes work), so the link is for the QR and details. Same as Android.
   static func requestMessage(friend: String, amount: Int, note: String?, upiId: String, myName: String) -> String {
     let what = note.map { " for \($0)" } ?? ""
     let link = payPageURL(to: upiId, name: myName, amount: amount, note: note)?.absoluteString ?? ""
-    return "Hi \(friend), your share\(what) is \(Money.format(amount)). Pay me on UPI: \(link)"
+    return "Hi \(friend), your share\(what) is \(Money.format(amount)).\nPay me on UPI: \(upiId)\nQR code and details: \(link)"
+  }
+
+  /// One message for everyone in a split; the link has no amount since each person pays their own.
+  static func groupRequestMessage(people: [(name: String, amount: Int)], note: String?, upiId: String, myName: String) -> String {
+    let lines = people.map { "\($0.name): \(Money.format($0.amount))" }.joined(separator: "\n")
+    let total = people.reduce(0) { $0 + $1.amount }
+    let link = payPageURL(to: upiId, name: myName, amount: nil, note: note)?.absoluteString ?? ""
+    return "Split\(note.map { " for \($0)" } ?? ""):\n\(lines)\nTotal \(Money.format(total)).\nPay me on UPI: \(upiId)\nQR code and details: \(link)"
   }
 }
+
+/// Settling up, same as Android SplitSettle (Stage3.kt), with the same tests. `open` says which split amounts are
+/// still owed once settle-ups count: a settle-up pays off the oldest amounts first, and one made inside a group pays
+/// that group's amounts first.
+enum SplitSettle {
+  /// Open amount per entry id, with the entry's sign (0 = paid off).
+  static func open(_ entries: [SplitEntry]) -> [String: Int] {
+    var out: [String: Int] = [:]
+    for mine in Dictionary(grouping: entries, by: \.friendId).values {
+      let sorted = mine.sorted { a, b in
+        if a.occurredAt != b.occurredAt { return a.occurredAt < b.occurredAt }
+        if a.createdAt != b.createdAt { return a.createdAt < b.createdAt }
+        return a.id < b.id
+      }
+      var left: [String: Int] = [:]
+      var groups: [String] = []
+      for e in sorted { if let g = e.groupId, !groups.contains(g) { groups.append(g) } }
+      for g in groups { fifo(sorted.filter { $0.groupId == g }.map { ($0.id, $0.amount) }, &left) }
+      // Then everything still open, groups included, in time order.
+      let rest = sorted.map { ($0.id, $0.groupId == nil ? $0.amount : left[$0.id] ?? 0) }.filter { $0.1 != 0 }
+      fifo(rest, &left)
+      for e in sorted { out[e.id] = left[e.id] ?? 0 }
+    }
+    return out
+  }
+
+  /// Each amount pays off the oldest open amounts of the other sign; what's left of it stays open.
+  private static func fifo(_ items: [(String, Int)], _ left: inout [String: Int]) {
+    var queue: [(id: String, left: Int)] = []
+    for (id, amount) in items {
+      var r = amount
+      while r != 0, let q = queue.first, (q.left > 0) != (r > 0) {
+        if abs(q.left) <= abs(r) {
+          r += q.left; left[q.id] = 0; queue.removeFirst()
+        } else {
+          queue[0].left += r; left[q.id] = queue[0].left; r = 0
+        }
+      }
+      left[id] = r
+      if r != 0 { queue.append((id, r)) }
+    }
+  }
+
+  /// What the transaction detail says about one person's part of a split, and whether it's settled.
+  static func status(amount: Int, left: Int) -> (text: String, settled: Bool) {
+    if amount >= 0 {
+      if left <= 0 { return ("paid you back", true) }
+      return (left < amount ? "owes \(Money.format(left)) of \(Money.format(amount))" : "owes \(Money.format(amount))", false)
+    }
+    if left >= 0 { return ("you paid them back", true) }
+    return (left > amount ? "you owe \(Money.format(-left)) of \(Money.format(-amount))" : "paid, you owe \(Money.format(-amount))", false)
+  }
+}
+
+/// Settling up moves real money, same as Android SplitMoney. A friend paying you back arrives in an account as a
+/// transfer from a hidden, archived "Splits" account: your spending already counts only your share, so it isn't
+/// income. Paying a friend back is an expense (your share of what they paid). The money is linked to its split entry
+/// by `externalId = "settle:<entry id>"`, so removing the settle-up removes the money too.
+enum SplitMoney {
+  static let accountId = "splits"
+  static func link(_ entryId: String) -> String { "settle:\(entryId)" }
+  static func entryId(_ t: Txn) -> String? {
+    guard t.source == "settle", let x = t.externalId, x.hasPrefix("settle:") else { return nil }
+    return String(x.dropFirst("settle:".count))
+  }
+  static func payee(_ name: String, theyPaid: Bool) -> String { theyPaid ? "\(name) paid back" : "Paid back \(name)" }
+
+  /// Unless you pick another: the first of `preferred` that's open and not a credit card (UPI money lands in a
+  /// bank), else the first such account.
+  static func defaultAccount(_ accounts: [Account], preferred: [String?]) -> String? {
+    let open = accounts.filter { $0.archivedAt == nil && !$0.isHidden }.sorted { $0.sortOrder < $1.sortOrder }
+    let usable = open.filter { $0.type != .card }
+    if let p = preferred.compactMap({ $0 }).first(where: { p in usable.contains { $0.id == p } }) { return p }
+    return (usable.first ?? open.first)?.id
+  }
+
+  /// The amount field's text: 1394 or 1394.50.
+  static func amountText(_ p: Int) -> String { p % 100 == 0 ? "\(p / 100)" : String(format: "%d.%02d", p / 100, p % 100) }
+
+  /// Under the account picker.
+  static func footer(theyPay: Bool, youPay: Bool, recording: Bool) -> String {
+    if !recording { return "Only the split balance changes. Pick this if the money is already in Activity." }
+    if theyPay && youPay { return "What friends paid you goes into this account; what you paid comes out of it as spending (your share)." }
+    if theyPay { return "Recorded as money back into this account. It isn't income: your spending already counts only your share." }
+    return "Recorded as spending from this account: your share of what they paid."
+  }
+
+  @MainActor static func ensureAccount(_ context: ModelContext) {
+    let id = accountId
+    let found = (try? context.fetch(FetchDescriptor<Account>(predicate: #Predicate { $0.id == id }))) ?? []
+    if found.isEmpty {
+      context.insert(Account(id: id, name: "Splits", type: .cash, color: "#5E5CE6", icon: "person.2.fill", excludeFromTotals: true, archivedAt: .now))
+    }
+  }
+
+  /// The money for a settle-up of `amount` (> 0 they paid you, < 0 you paid them).
+  static func money(entryId: String, name: String, amount: Int, accountId: String, at: Date, note: String = "Settled up") -> Txn {
+    if amount > 0 {
+      return Txn(type: .transfer, amount: amount, accountId: Self.accountId, toAccountId: accountId, payee: payee(name, theyPaid: true),
+                 note: note, occurredAt: at, source: "settle", externalId: link(entryId))
+    }
+    return Txn(type: .expense, amount: -amount, accountId: accountId, payee: payee(name, theyPaid: false), note: note,
+               occurredAt: at, source: "settle", externalId: link(entryId))
+  }
+
+  /// Settles `amount` with a friend (> 0 they paid you, < 0 you paid them): the split entry that clears it and, with
+  /// an account, the money. Returns both so Undo can take them away.
+  @MainActor @discardableResult
+  static func settle(friendId: String, name: String, amount: Int, groupId: String?, accountId: String?, at: Date = .now,
+                     note: String = "Settled up", context: ModelContext) -> (entry: SplitEntry, txn: Txn?) {
+    let e = SplitEntry(friendId: friendId, amount: -amount, note: note, groupId: groupId, occurredAt: at)
+    context.insert(e)
+    var t: Txn?
+    if let accountId { t = record(entryId: e.id, name: name, amount: amount, accountId: accountId, at: at, note: note, context: context) }
+    return (e, t)
+  }
+
+  /// Only the money, for a settle-up already in the balance (one a friend sent from Paisa Pulse).
+  @MainActor @discardableResult
+  static func record(entryId: String, name: String, amount: Int, accountId: String, at: Date = .now, note: String = "Settled up",
+                     context: ModelContext) -> Txn {
+    if amount > 0 { ensureAccount(context) }
+    let t = money(entryId: entryId, name: name, amount: amount, accountId: accountId, at: at, note: note)
+    context.insert(t)
+    return t
+  }
+
+  /// Deletes a settle-up from a person's history, and the money recorded with it (soft delete, like any transaction).
+  @MainActor static func remove(_ entry: SplitEntry, context: ModelContext) {
+    let ext = link(entry.id), settle = "settle"
+    let txns = (try? context.fetch(FetchDescriptor<Txn>(predicate: #Predicate { $0.source == settle }))) ?? []
+    for t in txns where t.externalId == ext && t.deletedAt == nil { t.deletedAt = .now; t.updatedAt = .now }
+    context.delete(entry)
+  }
+}
+
+/// Accounts the app keeps for itself (archived, hidden from lists and pickers): Lent & Borrowed and split settle-ups.
+enum HiddenAccounts { static let ids: Set<String> = [LoanMoney.accountId, SplitMoney.accountId] }
+extension Account { var isHidden: Bool { HiddenAccounts.ids.contains(id) } }
 
 /// Data clean-up: transactions older than the kept period are removed and folded into opening balances.
 enum Cleanup {

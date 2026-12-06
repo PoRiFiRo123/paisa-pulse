@@ -14,6 +14,25 @@ struct SplitRequest: Identifiable {
   var amounts: [String: Int]
 }
 
+/// One person to settle with: their balance (> 0 they owe you, < 0 you owe them).
+struct SettleItem: Identifiable, Hashable {
+  var id: String { friendId }
+  let friendId: String
+  let name: String
+  let balance: Int
+}
+
+/// What Settle Up records: the people, their group, the account to suggest, and (for a settle-up a friend sent from
+/// Paisa Pulse, already in the balance) the entry to record only the money for.
+struct SettleRequest: Identifiable {
+  let id = UUID()
+  var items: [SettleItem]
+  var groupId: String?
+  var preferredAccount: String?
+  var existingEntryId: String?
+  var note = "Settled up"
+}
+
 // MARK: - Helpers
 
 /// UPI QR code (any UPI app can scan it).
@@ -267,16 +286,13 @@ struct RequestView: View {
           }
         }
       } header: { Text(request.note.map { "Split: \($0)" } ?? "Split") } footer: {
-        Text("The message has a link to a simple pay page (details only in the link) with a QR code and a Pay button.")
+        Text("The message has your UPI ID, which works in every UPI app, and a link to a pay page with a QR code (details only in the link).")
       }
       if people.count > 1, !myUpi.isEmpty, MessageComposer.available {
         Section {
           Button {
-            let lines = people.map { "\($0.name): \(Money.format(request.amounts[$0.id] ?? 0))" }.joined(separator: "\n")
-            let total = people.reduce(0) { $0 + (request.amounts[$1.id] ?? 0) }
-            let each = people.first.map { request.amounts[$0.id] ?? 0 } ?? 0
-            let link = SplitMath.payPageURL(to: myUpi, name: name, amount: each, note: request.note)?.absoluteString ?? ""
-            composing = (people.compactMap(\.phone), "Split\(request.note.map { " for \($0)" } ?? ""):\n\(lines)\nTotal \(Money.format(total)). Pay me on UPI: \(link)")
+            composing = (people.compactMap(\.phone), SplitMath.groupRequestMessage(people: people.map { (name: $0.name, amount: request.amounts[$0.id] ?? 0) },
+                                                                                  note: request.note, upiId: myUpi, myName: name))
           } label: { Label("Message Everyone", systemImage: "person.3.fill") }
         }
       }
@@ -456,6 +472,7 @@ struct FriendDetailView: View {
   @State private var manualNote = ""
   @State private var paying: Int?
   @State private var askPaid = false
+  @State private var settling: SettleRequest?
 
   var body: some View {
     let mine = entries.filter { $0.friendId == friend.id && (groupId == nil || $0.groupId == groupId) }
@@ -483,12 +500,16 @@ struct FriendDetailView: View {
               }
               Button("Any UPI App") { pay(upi, amount: -balance) }
             } label: { Label("Pay \(Money.format(-balance)) with…", systemImage: "indianrupeesign.circle.fill") }
+            // Many UPI apps decline payment links between people; pasting the UPI ID always works.
+            Button { copyUpi(id, amount: -balance) } label: { Label("Copy UPI ID", systemImage: "doc.on.doc") }
           }
         }
         if balance != 0 {
           Button {
-            settle(balance)
-          } label: { Label("Mark as Settled", systemImage: "checkmark.circle") }
+            paying = nil // settled here, so don't also ask "Did it go through?"
+            settling = SettleRequest(items: [SettleItem(friendId: friend.id, name: friend.name, balance: balance)], groupId: groupId,
+                                     preferredAccount: balance > 0 ? lastSplitAccount(mine) : nil)
+          } label: { Label("Settle Up…", systemImage: "checkmark.circle") }
         }
       }
       Section {
@@ -513,23 +534,27 @@ struct FriendDetailView: View {
             Text(Money.format(e.amount)).fontDesign(.rounded).foregroundStyle(e.amount > 0 ? Color.income : Color.expense)
           }
         }
-        .onDelete { idx in idx.map { mine[$0] }.forEach { context.delete($0) }; try? context.save() }
+        // A settle-up's money goes with it.
+        .onDelete { idx in idx.map { mine[$0] }.forEach { SplitMoney.remove($0, context: context) }; try? context.save(); WidgetRefresh.now() }
       }
     }
     .navigationTitle(friend.name)
     .onDisappear { try? context.save() }
+    .sheet(item: $settling) { r in NavigationStack { SettleSheet(request: r) }.environment(router) }
     .onChange(of: scenePhase) { _, phase in if phase == .active, paying != nil { askPaid = true } }
     .alert("Did it go through?", isPresented: $askPaid) {
       Button("Yes, I Paid") {
         if let amount = paying {
-          let accountId = accounts.first { $0.id == lastAccountId }?.id ?? accounts.first?.id
-          if let accountId {
-            context.insert(Txn(type: .expense, amount: amount, accountId: accountId, payee: friend.name, note: "Settled up", source: "settle"))
-          }
-          context.insert(SplitEntry(friendId: friend.id, amount: amount, note: "Paid by UPI", groupId: groupId))
+          let accountId = SplitMoney.defaultAccount(accounts, preferred: [lastAccountId])
+          let made = SplitMoney.settle(friendId: friend.id, name: friend.name, amount: -amount, groupId: groupId, accountId: accountId,
+                                       note: "Paid by UPI", context: context)
           try? context.save()
           WidgetRefresh.now()
-          router.show("Settled with \(friend.name)")
+          let from = accounts.first { $0.id == accountId }.map { " from \($0.name)" } ?? ""
+          router.show("Paid \(friend.name) \(Money.format(amount))\(from)") {
+            context.delete(made.entry); if let t = made.txn { context.delete(t) }
+            try? context.save(); WidgetRefresh.now()
+          }
         }
         paying = nil
       }
@@ -554,11 +579,145 @@ struct FriendDetailView: View {
     openURL(url)
   }
 
-  private func settle(_ balance: Int) {
-    let e = SplitEntry(friendId: friend.id, amount: -balance, note: "Settled up", groupId: groupId)
-    context.insert(e)
+  /// Many UPI apps decline payment links between people, so copy the UPI ID to paste; we ask "Did it go through?" on return.
+  private func copyUpi(_ id: String, amount: Int) {
+    UIPasteboard.general.string = id
+    paying = amount
+    router.show("UPI ID copied. Pay \(Money.format(amount)) in any UPI app, then come back.")
+  }
+
+  /// Where money from this person most likely lands: the account their latest split was paid from.
+  private func lastSplitAccount(_ mine: [SplitEntry]) -> String? {
+    guard let tid = mine.filter({ $0.txnId != nil && $0.amount > 0 }).max(by: { $0.occurredAt < $1.occurredAt })?.txnId else { return nil }
+    return ((try? context.fetch(FetchDescriptor<Txn>(predicate: #Predicate { $0.id == tid }))) ?? []).first?.accountId
+  }
+}
+
+// MARK: - Settle up
+
+/// Settle Up: marks what's owed as paid and records the money, so the account balance stays right (SplitMoney).
+/// One person can pay part of it. Also records only the money for a settle-up a friend sent from Paisa Pulse.
+/// Same as Android SettleSheet.
+struct SettleSheet: View {
+  let request: SettleRequest
+  @Query(sort: \Account.sortOrder) private var allAccounts: [Account]
+  @AppStorage(PrefKey.lastAccountId, store: AppGroup.defaults) private var lastAccountId = ""
+  @Environment(\.modelContext) private var context
+  @Environment(\.dismiss) private var dismiss
+  @Environment(Router.self) private var router
+  @State private var amount = ""
+  @State private var account = ""
+  @State private var date = Date.now
+
+  private var single: SettleItem? { request.items.count == 1 ? request.items[0] : nil }
+  private var recordOnly: Bool { request.existingEntryId != nil }
+  /// What one person pays now: up to what's owed.
+  private var paid: Int? {
+    guard let s = single else { return nil }
+    if recordOnly { return abs(s.balance) }
+    guard let p = Money.parse(amount), p <= abs(s.balance) else { return nil }
+    return p
+  }
+
+  var body: some View {
+    let choices = allAccounts.filter { $0.archivedAt == nil && !$0.isHidden }
+    let theyPay = request.items.contains { $0.balance > 0 }
+    let youPay = request.items.contains { $0.balance < 0 }
+    Form {
+      if let s = single {
+        Section {
+          VStack(spacing: 6) {
+            Avatar(name: s.name, size: 52)
+            Text(s.balance > 0 ? "\(s.name) paid you" : "You paid \(s.name)").font(.subheadline).foregroundStyle(.secondary)
+            if recordOnly {
+              Text(Money.format(abs(s.balance))).font(.system(size: 40, weight: .bold, design: .rounded))
+            }
+          }
+          .frame(maxWidth: .infinity).padding(.vertical, 4)
+        }
+        .listRowBackground(Color.clear)
+        if !recordOnly {
+          Section {
+            TextField("Amount", text: $amount).keyboardType(.decimalPad).font(.title2.weight(.semibold)).fontDesign(.rounded)
+          } footer: {
+            Text(s.balance > 0 ? "\(s.name) owes you \(Money.format(s.balance)). A smaller amount leaves the rest open."
+                 : "You owe \(s.name) \(Money.format(-s.balance)). A smaller amount leaves the rest open.")
+          }
+        }
+      } else {
+        Section {
+          ForEach(request.items) { i in
+            HStack(spacing: 12) {
+              Avatar(name: i.name)
+              Text(i.name)
+              Spacer()
+              VStack(alignment: .trailing, spacing: 0) {
+                Text(Money.format(abs(i.balance))).fontDesign(.rounded).foregroundStyle(i.balance > 0 ? Color.income : Color.expense)
+                Text(i.balance > 0 ? "paid you" : "you paid").font(.caption2).foregroundStyle(.secondary)
+              }
+            }
+          }
+        }
+      }
+      Section {
+        Picker(theyPay && youPay ? "Account" : theyPay ? "Received in" : "Paid from", selection: $account) {
+          Text("Don't move money").tag("")
+          ForEach(choices) { a in Text(a.name).tag(a.id) }
+        }
+        DatePicker("On", selection: $date, in: ...Date.now, displayedComponents: .date)
+      } footer: {
+        Text(SplitMoney.footer(theyPay: theyPay, youPay: youPay, recording: !account.isEmpty))
+      }
+    }
+    .navigationTitle(recordOnly ? "Record the Money" : "Settle Up")
+    .navigationBarTitleDisplayMode(.inline)
+    .toolbar {
+      ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+      ToolbarItem(placement: .confirmationAction) {
+        Button(recordOnly ? "Add" : "Settle", action: save).disabled(single != nil && paid == nil)
+      }
+    }
+    .onAppear {
+      if let s = single, !recordOnly { amount = SplitMoney.amountText(abs(s.balance)) }
+      account = SplitMoney.defaultAccount(allAccounts, preferred: [request.preferredAccount, lastAccountId]) ?? ""
+    }
+  }
+
+  private func save() {
+    let accountId = account.nilIfEmpty
+    // Today keeps the time; an earlier day is that day.
+    let at = Calendar.current.isDateInToday(date) ? Date.now : date
+    if recordOnly {
+      if let s = single, let entryId = request.existingEntryId, let accountId {
+        let t = SplitMoney.record(entryId: entryId, name: s.name, amount: s.balance, accountId: accountId, at: at, note: request.note, context: context)
+        try? context.save()
+        WidgetRefresh.now()
+        router.show(s.balance > 0 ? "\(s.name) paid you \(Money.format(s.balance))" : "Paid \(s.name) \(Money.format(-s.balance))") {
+          context.delete(t); try? context.save(); WidgetRefresh.now()
+        }
+      }
+      dismiss()
+      return
+    }
+    var made: [(entry: SplitEntry, txn: Txn?)] = []
+    for i in request.items {
+      let value = single == nil ? i.balance : (paid ?? 0) * (i.balance > 0 ? 1 : -1)
+      guard value != 0 else { continue }
+      made.append(SplitMoney.settle(friendId: i.friendId, name: i.name, amount: value, groupId: request.groupId, accountId: accountId,
+                                    at: at, note: request.note, context: context))
+    }
     try? context.save()
-    router.show("Settled") { context.delete(e); try? context.save() }
+    WidgetRefresh.now()
+    var text = "Settled up everyone"
+    if let s = single, let p = paid {
+      text = p < abs(s.balance) ? (s.balance > 0 ? "\(s.name) paid \(Money.format(p))" : "Paid \(s.name) \(Money.format(p))") : "Settled with \(s.name)"
+    }
+    router.show(text) {
+      for m in made { context.delete(m.entry); if let t = m.txn { context.delete(t) } }
+      try? context.save()
+      WidgetRefresh.now()
+    }
+    dismiss()
   }
 }
 
@@ -570,7 +729,9 @@ struct GroupDetailView: View {
   @Query(sort: \SplitEntry.occurredAt, order: .reverse) private var entries: [SplitEntry]
   @Environment(\.modelContext) private var context
   @Environment(\.dismiss) private var dismiss
+  @Environment(Router.self) private var router
   @State private var editing = false
+  @State private var settling: SettleRequest?
 
   var body: some View {
     let mine = entries.filter { $0.groupId == group.id }
@@ -601,10 +762,12 @@ struct GroupDetailView: View {
       if balances.values.contains(where: { $0 != 0 }) {
         Section {
           Button {
-            for (f, b) in balances where b != 0 { context.insert(SplitEntry(friendId: f, amount: -b, note: "Settled up", groupId: group.id)) }
-            try? context.save()
-          } label: { Label("Settle Up Everyone", systemImage: "checkmark.circle") }
-        } footer: { Text("Marks every balance in this group as paid.") }
+            let items = balances.filter { $0.value != 0 }
+              .map { f, b in SettleItem(friendId: f, name: friends.first { $0.id == f }?.name ?? "Friend", balance: b) }
+              .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+            settling = SettleRequest(items: items, groupId: group.id)
+          } label: { Label("Settle Up Everyone…", systemImage: "checkmark.circle") }
+        } footer: { Text("Marks every balance in this group as paid and records the money.") }
       }
       Section("Activity") {
         ForEach(mine.prefix(50)) { e in
@@ -630,6 +793,7 @@ struct GroupDetailView: View {
       }
     }
     .sheet(isPresented: $editing) { NavigationStack { GroupFormView(group: group) } }
+    .sheet(item: $settling) { r in NavigationStack { SettleSheet(request: r) }.environment(router) }
   }
 }
 
